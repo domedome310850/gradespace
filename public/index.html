@@ -394,7 +394,7 @@ button.dashboard-cal-cell { cursor:pointer; }
 .course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 @media (max-width: 400px) { .course-grid { grid-template-columns: 1fr; } }
 .ccard { position: relative; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
-.ccard::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cc, var(--accent)); }
+.ccard::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cc-paint,var(--cc, var(--accent))); }
 .ccard-top { display: flex; align-items: flex-start; gap: 12px; }
 .ccard-name { font-weight: 650; font-size: 16px; line-height: 1.35; }
 .ccard-meta { font-size: 12.5px; color: var(--muted); }
@@ -1072,6 +1072,8 @@ a.me-row:hover{background:var(--surface-2)}.me-row>.ic{color:var(--muted)}
 .plan-select-row.is-picked { border-color:var(--accent); }
 .plan-select-row .plan-course-sec { cursor:default; }
 @media(max-width:560px){.modal.stable-sheet{height:84vh;height:84dvh}.modal.stable-sheet.ai-sheet{height:90vh;height:90dvh}.modal.stable-sheet .modal-body{scrollbar-gutter:auto}}
+.tu-suggestions{gap:7px}.tu-suggest-row{border-bottom:1px solid var(--line);font-size:12px}.tu-suggest-row summary{list-style:none;display:flex;align-items:center;gap:6px;padding:7px 0;cursor:pointer}.tu-suggest-row summary::-webkit-details-marker{display:none}.tu-suggest-name{flex:1;min-width:0;overflow-wrap:anywhere}.tu-suggest-status{font-size:10.5px;white-space:nowrap;color:var(--muted)}.tu-suggest-row[open] summary svg{transform:rotate(90deg)}.tu-suggest-detail{padding:0 0 8px;line-height:1.5}.tu-audit-details{font-size:12px}.tu-audit-details summary{cursor:pointer;padding:4px 0}.tu-suggestions>b{font-size:14px}.plan-from-course{width:100%;justify-content:flex-start;text-align:left;border-color:var(--line-strong);background:var(--surface-2);font-size:13px}.plan-from-course .grow{min-width:0}
+.course-color-picker{min-width:0}.color-custom-btn{gap:6px}.color-preview{display:inline-block;width:18px;height:18px;border:1px solid var(--line-strong);border-radius:50%;flex:none}.color-editor{margin-top:10px;padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;gap:10px}.color-gradient-preview{height:36px;border-radius:9px;border:1px solid var(--line)}.color-slider{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:8px;font-size:12px}.color-slider input{appearance:none;-webkit-appearance:none;width:100%;height:13px;border-radius:99px;cursor:pointer;margin:0}.color-slider input::-webkit-slider-thumb{appearance:none;width:21px;height:21px;background:white;border:2px solid #777;border-radius:50%}.color-slider input::-moz-range-thumb{width:18px;height:18px;background:white;border:2px solid #777;border-radius:50%}.color-editor .btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
 .thumb-badge { position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,.66); color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
 @media (max-width: 520px) { .scan-score .input { width: 54px; } .scan-row { gap: 8px; padding: 8px 12px; } }
 
@@ -1819,7 +1821,7 @@ if (typeof module !== 'undefined') module.exports = Calc;
 
 /* Stable course colors, unique across all saved enrollments in an account. */
 var COURSE_COLOR_HEX = {indigo:'#5b55e8',blue:'#3b8beb',teal:'#14a39a',green:'#3e9b4f',amber:'#d99118',rose:'#e0567a',violet:'#9558e0',slate:'#6b7393'};
-function colorKey(v) { return Object.prototype.hasOwnProperty.call(COURSE_COLOR_HEX,v) ? COURSE_COLOR_HEX[v] : (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toLowerCase() : ''); }
+function colorKey(v) { return Object.prototype.hasOwnProperty.call(COURSE_COLOR_HEX,v) ? COURSE_COLOR_HEX[v] : (/^#[0-9a-f]{6}(?:~#[0-9a-f]{6})?$/i.test(v || '') ? v.toLowerCase() : ''); }
 function nextCourseColor(courses, exceptId) {
   var used = new Set(courses.filter(function(c){return !exceptId || c.id!==exceptId;}).map(function(c){return colorKey(c.color);}));
   var keys=Object.keys(COURSE_COLOR_HEX);
@@ -3010,7 +3012,7 @@ en: {
 "academic.planned": "Planned / no confirmed grade",
 "academic.review": "Needs review",
 "academic.missingStatus": "Not yet satisfied",
-"academic.next": "Next-semester suggestions (choose alternatives, not all)",
+"academic.next": "Next-term suggestions", "academic.moreSuggestions":"Show {n} more courses", "academic.limitations":"Planning limitations", "academic.nextHint":"Choose only suitable courses; verify availability and eligibility in REG.", "academic.shortReview":"Check rules", "academic.shortPass":"Prerequisite met", "academic.shortBlocked":"Check prerequisites",
 "academic.academic-pass": "Known prerequisite met; check REG",
 "academic.blocked": "Not currently eligible by recorded results",
 "academic.reviewStatus": "Eligibility not verified",
@@ -3679,7 +3681,7 @@ th: {
 "academic.planned": "อยู่ในแผน / ยังไม่มีเกรดจริง",
 "academic.review": "ต้องตรวจสอบ",
 "academic.missingStatus": "ยังไม่ผ่านเงื่อนไข",
-"academic.next": "วิชาที่ควรพิจารณาเทอมหน้า (เลือกจากตัวเลือก ไม่ใช่ลงทั้งหมด)",
+"academic.next": "วิชาแนะนำเทอมหน้า", "academic.moreSuggestions":"ดูอีก {n} วิชา", "academic.limitations":"ข้อจำกัดของคำแนะนำ", "academic.nextHint":"เลือกเฉพาะวิชาที่เหมาะกับแผน และตรวจสอบสิทธิ์กับ REG", "academic.shortReview":"ตรวจเงื่อนไข", "academic.shortPass":"ผ่านวิชาก่อน", "academic.shortBlocked":"ตรวจวิชาก่อน",
 "academic.academic-pass": "ผ่านวิชาบังคับก่อนที่ตรวจได้; เช็ก REG",
 "academic.blocked": "ยังไม่ผ่านเงื่อนไขตามข้อมูลที่บันทึก",
 "academic.reviewStatus": "ยังยืนยันสิทธิ์ลงไม่ได้",
@@ -5133,7 +5135,31 @@ function daysUntil(d) {
 }
 var TYPES = ['midterm', 'final', 'assignment', 'homework', 'quiz', 'project', 'presentation', 'lab', 'participation', 'attendance', 'custom'];
 var COLORS = { indigo: 'var(--c-indigo)', blue: 'var(--c-blue)', teal: 'var(--c-teal)', green: 'var(--c-green)', amber: 'var(--c-amber)', rose: 'var(--c-rose)', violet: 'var(--c-violet)', slate: 'var(--c-slate)' };
-function courseColor(v) { return colorKey(v) || COLORS.indigo; }
+function courseColor(v) { return (colorKey(v).split('~')[0]) || COLORS.indigo; }
+function coursePaint(v) { var pair=colorKey(v).split('~');return pair.length===2?'linear-gradient(135deg,'+pair[0]+','+pair[1]+')':courseColor(v); }
+function CourseColorPicker(p) {
+  var value=colorKey(p.value)||'#5b55e8', pair=value.split('~'), gradient=pair.length===2;
+  var es=useState(0), endpoint=es[0],setEndpoint=es[1];
+  var os=useState(false),open=os[0],setOpen=os[1];
+  var color=pair[gradient?endpoint:0]||pair[0];
+  function setColor(hex){if(!/^#[0-9a-f]{6}$/i.test(hex))return;var next=pair.slice();next[gradient?endpoint:0]=hex.toLowerCase();p.onChange(next.join('~'));}
+  function rgbHsl(hex){var r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255,max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,l=(max+min)/2,h=0,s=d?d/(1-Math.abs(2*l-1)):0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;h*=60;}return [Math.round(h),Math.round(s*100),Math.round(l*100)];}
+  function toHex(h,s,l){s/=100;l/=100;var a=s*Math.min(l,1-l);function f(n){var k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');}return '#'+f(0)+f(8)+f(4);}
+  var hsl=rgbHsl(color), th=LANG==='th';
+  function adjust(i,v){var a=hsl.slice();a[i]=Number(v);setColor(toHex(a[0],a[1],a[2]));}
+  return html`<div className="course-color-picker" data-testid="course-color-picker">
+    <div className="swatches" role="group" aria-label=${t('color')}>${Object.keys(COLORS).map(function(k){return html`<button key=${k} type="button" className="swatch" style=${{background:courseColor(k)}} aria-label=${t('color.'+k)} aria-pressed=${!gradient&&value===colorKey(k)} disabled=${p.used(k)} onClick=${()=>p.onChange(k)}></button>`;})}
+      <button type="button" className="btn sm color-custom-btn" data-testid="custom-color-open" aria-expanded=${open} onClick=${()=>setOpen(!open)}><span className="color-preview" style=${{background:coursePaint(value)}}></span>${th?'เลือกสีเอง':'Custom'}</button>
+    </div>
+    ${open&&html`<div className="color-editor stack"><div className="seg" role="group" aria-label=${th?'รูปแบบสี':'Color style'}><button type="button" aria-pressed=${!gradient} onClick=${()=>{setEndpoint(0);p.onChange(pair[0]);}}>${th?'สีเดียว':'Solid'}</button><button type="button" data-testid="gradient-mode" aria-pressed=${gradient} onClick=${()=>{if(!gradient)p.onChange(pair[0]+'~#e0567a');setEndpoint(0);}}>Gradient</button></div>
+      <div className="color-gradient-preview" style=${{background:coursePaint(value)}}></div>
+      ${gradient&&html`<div className="row wrap">${pair.map((hex,n)=>html`<button key=${n} type="button" className="btn sm" aria-pressed=${endpoint===n} onClick=${()=>setEndpoint(n)}><span className="color-preview" style=${{background:hex}}></span>${th?(n?'สีปลาย':'สีเริ่ม'):(n?'End':'Start')}</button>`)}</div>`}
+      ${[th?'เฉดสี':'Hue',th?'ความสด':'Saturation',th?'ความสว่าง':'Lightness'].map((label,i)=>html`<label key=${i} className="color-slider"><span>${label}</span><input type="range" aria-label=${label} min="0" max=${i===0?359:100} value=${hsl[i]} style=${{background:i===0?'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)':i===1?'linear-gradient(90deg,'+toHex(hsl[0],0,hsl[2])+','+toHex(hsl[0],100,hsl[2])+')':'linear-gradient(90deg,#000,'+toHex(hsl[0],hsl[1],50)+',#fff)'}} onInput=${e=>adjust(i,e.target.value)}/></label>`)}
+      <span className="tiny muted num">${color.toUpperCase()}</span>
+      <button type="button" className="btn sm" onClick=${()=>setOpen(false)}>${th?'เรียบร้อย':'Done'}</button>
+    </div>`}
+  </div>`;
+}
 
 /* ================= runtime store ================= */
 var S = { state: null, version: 0, listeners: [], sync: 'device', cloud: null, undo: null, modal: null, toasts: [], downloads: null, ready: false };
@@ -6692,7 +6718,7 @@ function CourseCard(p) {
   var sec = sectionOf(c);
   var nx = c.finalGrade ? null : nextExamOf(displayExamsFor(c, state, personal), c, state);
   var gl = c.finalGrade || info.kind === 'calculated' ? null : finalExamPassed(c, state, personal) ? { tone: 'ok', text: t('gm.afterFinalCard') } : goalLine(c, state, sum);
-  return html`<article className="card ccard" data-course-id=${c.id} style=${{ '--cc': courseColor(c.color) }}>
+  return html`<article className="card ccard" data-course-id=${c.id} style=${{ '--cc': courseColor(c.color),'--cc-paint':coursePaint(c.color) }}>
     <div className="ccard-top">
       <div className="grow">
         <a href=${href} className="ccard-name" style=${{ color: 'inherit', textDecoration: 'none' }}>${standardCourseName(c)}</a>
@@ -7264,14 +7290,14 @@ function TuAcademicOverview(p){
   var suggestions=GSAcademic.plan(Object.assign({},args,{result}));
   function groupName(id){if(id.indexOf('basket')===0){var b=(rules.electiveBaskets[track.id]||[])[Number(id.slice(6))];return b?(LANG==='th'?b.th:b.en):t('academic.basket');}return t('academic.'+id);}
   function status(x){return t('academic.'+(x.status==='review'?'reviewStatus':x.status));}
-  function eligibilityRow(x){return html`<div className="small stack" style=${{gap:3}} key=${x.code}><b>${x.code} ${cat.byCode[x.code]?(LANG==='th'?cat.byCode[x.code].th:cat.byCode[x.code].en):''}</b><span>${status(x)} · ${t('academic.reason.'+x.reason)}${x.missing&&x.missing.length?' · '+x.missing.join(', '):''}</span>${x.source&&x.source.length?html`<span className="muted">${t('academic.source')}: ${x.source.join(' / ')}</span>`:null}</div>`;}
+  function eligibilityRow(x){var short=x.status==='academic-pass'?'shortPass':x.status==='blocked'?'shortBlocked':'shortReview';return html`<details className="tu-suggest-row" data-testid="tu-suggestion" key=${x.code}><summary><span className="tu-suggest-name"><b>${x.code}</b> ${cat.byCode[x.code]?(LANG==='th'?cat.byCode[x.code].th:cat.byCode[x.code].en):''}</span><span className="tu-suggest-status">${t('academic.'+short)}</span><${Icon} n="chevronRight" s=${14}/></summary><div className="tu-suggest-detail tiny"><div>${status(x)} · ${t('academic.reason.'+x.reason)}${x.missing&&x.missing.length?' · '+x.missing.join(', '):''}</div>${x.source&&x.source.length?html`<div className="muted">${t('academic.source')}: ${x.source.join(' / ')}</div>`:null}</div></details>`;}
   return html`<section className="card pad stack" data-testid="tu-academic" style=${{marginBottom:14,gap:12}}>
     ${header}
     <div className="row wrap between"><div><div className="small muted">${t('academic.credits')}</div><b className="num" style=${{fontSize:24}}>${result.earned} / ${structure.minTotal}</b></div><div><div className="small muted">${t('academic.remaining')}</div><b className="num" style=${{fontSize:20}}>${result.remaining}</b></div></div>
     ${result.groups.map(g=>html`<div key=${g.id} className="stack" style=${{gap:3}}><div className="row wrap between small"><span>${groupName(g.id)}</span><b className="num">${g.earned}/${g.need}</b></div>${g.need>0&&html`<progress style=${{width:'100%',maxWidth:'100%'}} value=${g.earned} max=${g.need}/>`}${g.codes.length>0&&html`<span className="tiny muted">${g.codes.join(' · ')}</span>`}</div>`)}
-    <details open=${result.missing.length>0}><summary><b>${t('academic.missing')} (${result.missing.length})</b></summary>${result.missing.map(m=>html`<div key=${m.group+m.options.join('/')} className="small row wrap between"><span>${m.options.join(' / ')}</span><span className="muted">${t('academic.'+(m.status==='missing'?'missingStatus':m.status))}</span></div>`)}</details>
-    <details><summary><b>${t('academic.reviewList')} (${result.review.length})</b></summary>${result.review.map((r,i)=>html`<div key=${r.code+r.reason+i} className="small stack"><span>${r.code} · ${t('academic.reason.'+r.reason)}</span>${r.reason==='unallocated'&&!track.required.includes(r.code)&&!track.core.includes(r.code)&&html`<label className="tiny">${t('academic.allocation')} <select className="select" value=${args.allocations[r.code]||''} onChange=${e=>save({allocations:Object.assign({},args.allocations,{[r.code]:e.target.value})})}><option value="">${t('academic.unassigned')}</option><option value="other">${t('academic.other')}</option><option value="free">${t('academic.free')}</option></select></label>`}</div>`)}${Object.entries(args.allocations).filter(([code,v])=>v).map(([code,v])=>html`<div className="small row wrap between" key=${code}><span>${code} · ${groupName(v)}</span><button className="btn" onClick=${()=>save({allocations:Object.assign({},args.allocations,{[code]:''})})}>${t('academic.unassigned')}</button></div>`)}</details>
-    <div className="stack"><b>${t('academic.next')}</b><span className="tiny muted">${current?t('academic.target'):t('academic.noTerm')} · ${t('academic.noOffering')}</span>${current&&suggestions.slice(0,8).map(eligibilityRow)}${current&&suggestions.length>8&&html`<details><summary>${suggestions.length-8} ${t('academic.missing')}</summary>${suggestions.slice(8).map(eligibilityRow)}</details>`}
+    <details className="tu-audit-details"><summary><b>${t('academic.missing')} (${result.missing.length})</b></summary>${result.missing.map(m=>html`<div key=${m.group+m.options.join('/')} className="small row wrap between"><span>${m.options.join(' / ')}</span><span className="muted">${t('academic.'+(m.status==='missing'?'missingStatus':m.status))}</span></div>`)}</details>
+    <details className="tu-audit-details"><summary><b>${t('academic.reviewList')} (${result.review.length})</b></summary>${result.review.map((r,i)=>html`<div key=${r.code+r.reason+i} className="small stack"><span>${r.code} · ${t('academic.reason.'+r.reason)}</span>${r.reason==='unallocated'&&!track.required.includes(r.code)&&!track.core.includes(r.code)&&html`<label className="tiny">${t('academic.allocation')} <select className="select" value=${args.allocations[r.code]||''} onChange=${e=>save({allocations:Object.assign({},args.allocations,{[r.code]:e.target.value})})}><option value="">${t('academic.unassigned')}</option><option value="other">${t('academic.other')}</option><option value="free">${t('academic.free')}</option></select></label>`}</div>`)}${Object.entries(args.allocations).filter(([code,v])=>v).map(([code,v])=>html`<div className="small row wrap between" key=${code}><span>${code} · ${groupName(v)}</span><button className="btn" onClick=${()=>save({allocations:Object.assign({},args.allocations,{[code]:''})})}>${t('academic.unassigned')}</button></div>`)}</details>
+    <div className="stack tu-suggestions" data-testid="tu-suggestions"><b>${t('academic.next')}</b><span className="tiny muted">${current?t('academic.nextHint'):t('academic.noTerm')}</span>${current&&suggestions.slice(0,3).map(eligibilityRow)}${current&&suggestions.length>3&&html`<details className="tu-audit-details"><summary>${t('academic.moreSuggestions',{n:suggestions.length-3})}</summary>${suggestions.slice(3).map(eligibilityRow)}</details>`}<details className="tu-audit-details"><summary>${t('academic.limitations')}</summary><p className="tiny muted">${current?t('academic.target'):t('academic.noTerm')} · ${t('academic.noOffering')}</p></details>
       <label className="small">${t('academic.checkCourse')} <input className="input" value=${query} onChange=${e=>setQuery(e.target.value)} placeholder="AC201"/></label>${current&&query.trim()&&eligibilityRow(Object.assign({code:cat.normalize(query)},GSAcademic.eligibility(Object.assign({},args,{code:query})) ))}
       <button className="btn" onClick=${()=>openModal('studyplan',{})}>${t('academic.openPicker')}</button>
     </div>
@@ -8609,7 +8635,7 @@ function CourseModal(p) {
       ${cq.trim() && !sugg.length && html`<div className="hint">${t('cat.noMatch')}</div>`}
       ${pickedC && html`<${Banner} kind='info'><b>${pickedC.code} ${niceName(pickedC.n)}</b><br />${LANG === 'th' ? 'เลือก Sec ด้านล่างก่อน ระบบจึงจะตรวจเกณฑ์และวันสอบเฉพาะ Sec นี้ได้' : 'Choose a section below to see exact matching verified grading rules and exams.'}
         ${' '}<button type="button" className="btn ghost sm" onClick=${function () { setPicked(null); }}>${t('cat.clear')}</button><//>`}
-      <button type="button" className="btn ghost sm" style=${{ alignSelf: 'flex-start' }} onClick=${function () { openModal('plan', { semesterId: semVal !== '__new' ? semVal : null }); }}><${Icon} n="layers" s=${15} />${t('plan.fromModal')}</button>
+      <button type="button" className="btn plan-from-course" onClick=${function () { openModal('plan', { semesterId: semVal !== '__new' ? semVal : null }); }}><${Icon} n="layers" s=${16} /><span className="grow">${t('plan.fromModal')}</span><${Icon} n="chevronRight" s=${16}/></button>
     </div>`}
     <div className="grid2">
       <${Field} label=${t('courseName')} req=${true} id="c-name" error=${errs.name}><input id="c-name" className=${'input' + (errs.name ? ' err' : '')} autoFocus=${!!c} value=${f.name} placeholder=${t('courseNamePh')} onChange=${function (e) { set('name', e.target.value); }} /><//>
@@ -8676,9 +8702,7 @@ function CourseModal(p) {
     <${Field} label=${t('kind.label')} id="c-kind" hint=${t('kind.hint')}>
       <select id="c-kind" className="select" style=${{ maxWidth: 320 }} value=${f.kind || 'required'} onChange=${function (e) { set('kind', e.target.value); }}>
         ${KINDS.map(function (k) { return html`<option key=${k} value=${k}>${t('kind.' + k)}</option>`; })}</select><//>
-    <${Field} label=${t('color')} error=${errs.color}><div className="swatches" role="group" aria-label=${t('color')}>${Object.keys(COLORS).map(function (k) {
-      return html`<button key=${k} type="button" className="swatch" style=${{ background: courseColor(k) }} aria-label=${t('color.' + k)} aria-pressed=${f.color === k ? 'true' : 'false'} disabled=${state.courses.some(function(x){return (!c||x.id!==c.id)&&colorKey(x.color)===colorKey(k);})} onClick=${function () { set('color', k); }}></button>`;
-    })}<input type="color" aria-label=${t('color.custom')} title=${t('color.custom')} value=${colorKey(f.color)||'#5b55e8'} onChange=${function(e){set('color',e.target.value);}} /></div><//>
+    <${Field} label=${t('color')} error=${errs.color}><${CourseColorPicker} value=${f.color} onChange=${v=>set('color',v)} used=${k=>state.courses.some(x=>(!c||x.id!==c.id)&&colorKey(x.color)===colorKey(k))}/><//>
     <label className="check"><input type="checkbox" checked=${f.hasFinal} onChange=${function (e) { set('hasFinal', e.target.checked); }} /><span>${t('hasFinalGrade')}<div className="hint">${t('hasFinalGradeHint')}</div></span></label>
     ${f.hasFinal && html`<${Field} label=${t('officialGrade')} id="c-fg" error=${errs.finalGrade}><select id="c-fg" className="select" style=${{ maxWidth: 260 }} value=${f.finalGrade} onChange=${function (e) { set('finalGrade', e.target.value); }}>
       <option value="">${t('pickGrade')}</option>

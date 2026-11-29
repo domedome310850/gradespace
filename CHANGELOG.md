@@ -1,3 +1,7 @@
+## 2026-11-29 — ChatGPT: compact TU recommendations and custom course gradients
+
+- Compact TU suggestion rows with three visible by default, expandable rules and full limitations; collapse missing list by default. No eligibility changes. Make bulk course picker shortcut visibly clickable. Replace OS color picker with in-app solid/gradient HSL controls and preview, arbitrary endpoints independent of campus; retain existing solid colors and use first endpoint for calendar color tokens. Course card accent supports gradients. Cache v28. Browser/device verification pending.
+
 ## 2026-11-29 — ChatGPT: clearer major selection affordance
 
 - `public/index.html`: replace passive major-count label on multi-major programme tiles with localized Choose major action and chevron; make major choices consistent two-column touch targets, with selected state and keyboard focus. Course selection behavior unchanged. `public/sw.js`: cache v27. Browser CI pending.
