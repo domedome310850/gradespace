@@ -1,3 +1,8 @@
+## 2026-11-29 — ChatGPT: CU/TU semester-first onboarding prototype
+
+- Added `docs/prototype/gradespace-semester-flow.html`, a standalone design prototype with mock data. Shared CU/TU flow: select semester, add required courses together or manually/with AI, enter official historical grades or current assessment scores, and review mock AI imports. Preserve existing campus branding and AI copy-paste workflow. No production, database, authentication or calculation code changes.
+- Prototype is Thai/light-mode only; course examples and AI response format are illustrative, not official curriculum or production import contracts. JavaScript syntax passed `node --check`; local browser navigation was blocked and full app smoke tests could not be run. Integration, bilingual UI, real-data validation and CI remain open.
+
 ## 2026-11-26 — ChatGPT: course-local grade recording reminder
 
 - `public/index.html`: remove the dashboard-wide completed-course banner. Show a bilingual completed-score reminder and direct official-grade action within each calculated course card, in both course grids. Existing official-grade dialog and calculation unchanged. Browser CI pending.
