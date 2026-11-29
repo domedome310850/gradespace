@@ -784,6 +784,44 @@ async function runFirstCourseCU(browser) {
   return errors.length;
 }
 
+// Regression: an old guest workspace must never override a new account's chosen university.
+async function runNewCampusWithGuest(browser, requested) {
+  const errors=[];
+  const ctx=await browser.newContext({viewport:{width:390,height:900}});
+  const page=await ctx.newPage();
+  const other=requested==='tu'?'cu':'tu';
+  await page.addInitScript(({sample,other})=>{
+    window.__D=null;
+    const guest=JSON.parse(JSON.stringify(sample));
+    guest.settings.institution=other;
+    localStorage.setItem('gradespace.v1',JSON.stringify(guest));
+    localStorage.removeItem('gradespace.mode');
+    localStorage.removeItem('gradespace.email');
+    localStorage.removeItem('gradespace.institution');
+  },{sample:state,other});
+  const stub=FAKE_SUPABASE.replace("if(fn==='gs_load'||fn==='gs_me_load')","if(fn==='gs_save'||fn==='gs_me_save'){window.__savedCampus=args.p_data.settings.institution;return {data:null,error:null};} if(fn==='gs_load'||fn==='gs_me_load')");
+  await page.route('**/*',route=>{
+    const u=route.request().url();
+    if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))return route.continue();
+    for(const [k,f] of Object.entries(LIBS))if(u.includes(k))return route.fulfill({path:f,contentType:'application/javascript'});
+    if(u.includes('supabase.js'))return route.fulfill({body:stub,contentType:'application/javascript'});
+    return route.abort();
+  });
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(PAGE);
+  await page.locator('.auth-card button',{hasText:requested==='tu'?'ธรรมศาสตร์':'จุฬา'}).first().click();
+  await page.locator('#au-e').fill('fresh-campus@example.com');
+  await page.locator('#au-e').press('Enter');
+  await page.waitForFunction(()=>window.GradeSpace&&GradeSpace.S.ready&&GradeSpace.S.cloud);
+  await page.waitForFunction(()=>window.__savedCampus);
+  const result=await page.evaluate(()=>({campus:GradeSpace.S.state.settings.institution,count:GradeSpace.S.state.courses.length,saved:window.__savedCampus,guest:JSON.parse(localStorage.getItem('gradespace.v1'))}));
+  if(result.campus!==requested||result.saved!==requested||result.count!==0)errors.push('new account inherited wrong campus or courses');
+  if(result.guest.settings.institution!==other||result.guest.courses.length!==state.courses.length)errors.push('original guest records changed');
+  await ctx.close();
+  console.log('New account with other-campus guest '+requested+': '+(errors.join(' | ')||'none'));
+  return errors.length;
+}
+
 const browser = await chromium.launch();
 let bad = 0;
 for (const lang of ['th', 'en']) for (const w of [390, 1280, 1800]) bad += await run(browser, lang, w);
@@ -791,6 +829,7 @@ for (const lang of ['th', 'en']) for (const w of [390, 1280]) bad += await runTU
 for (const w of [390, 1280]) bad += await runOTP(browser, w);
 bad += await runCampusAdmin(browser);
 bad += await runFirstCourseCU(browser);
+for(const campus of ['cu','tu']) bad += await runNewCampusWithGuest(browser,campus);
 await browser.close();
 if (bad) { console.error('FAILED'); process.exit(1); }
 console.log('OK');
