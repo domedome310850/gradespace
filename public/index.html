@@ -10220,9 +10220,10 @@ function logRegistration(email) {
 function clearPendingUniversity() {
   uniPending = ''; try { localStorage.removeItem(UNI_PENDING_KEY); } catch (e) { /* ignore */ }
 }
-function startUser(user) {
-  var requestedUni = uniPending === 'tu' ? 'tu' : 'cu';
-  clearPendingUniversity();
+function startUser(user, selectedUni) {
+  // Capture the explicit form choice, not the currently rendered campus or a previous account.
+  var requestedUni = selectedUni === 'tu' || selectedUni === 'cu' ? selectedUni : (uniPending === 'tu' ? 'tu' : 'cu');
+  // Keep the pending preference through a failed load or reload until the account is resolved.
   logRegistration(user.email);
   stopSync();
   var w = S.web; w.user = user;
@@ -10237,17 +10238,22 @@ function startUser(user) {
     if (w.user !== user) return;
     cloud.load().then(function (remote) {
       if (w.user !== user) return;
-      var cur = S.state, curHas = cur.courses.length || cur.years.length;
+      clearPendingUniversity();
+      var cur = S.state, curHas = spaceHasData(cur) || Object.values(cur.settings.spaces || {}).some(spaceHasData);
       // Existing account campus wins over the login form or a conflicting local copy.
       var campusConflict = remote && uniOf(remote) !== uniOf(cur);
       if (campusConflict && curHas) { try { Store.Local.save(cur, S.localKey + ':campus-conflict-' + Date.now()); } catch (e) { /* keep cloud data authoritative */ } }
       if (remote && (!curHas || campusConflict || remote.updatedAt >= cur.updatedAt)) {
         S.state = remote; Store.Local.save(remote, S.localKey);
       } else if (!remote && !curHas) {
+        // A new account must honor the form choice. Never copy another campus's guest records.
         var guest = Store.Local.load();
-        if (guest && (guest.courses.length || guest.years.length)) {
-          guest.settings.onboarded = true; S.state = guest; Store.Local.save(guest, S.localKey); toast(t('auth.migrated'));
+        var guestUni = guest && guest.settings.institution === 'tu' ? 'tu' : 'cu';
+        if (guest && guestUni === requestedUni && spaceHasData(guest)) {
+          guest.settings.onboarded = true; S.state = guest; toast(t('auth.migrated'));
         }
+        applyUni(S.state, requestedUni);
+        Store.Local.save(S.state, S.localKey);
       }
       if (!S.state.settings.institution) {
         applyUni(S.state, remote || spaceHasData(S.state) ? 'cu' : requestedUni);
@@ -10348,7 +10354,7 @@ function AuthScreen() {
       var id = uni==='cu' ? sid.replace(/\s/g,'') : '';
       if (id) { try { var rr = await S.web.client.rpc('gs_exam_device',{p_email:em,p_device:examDeviceKey(em),p_action:'save',p_student_id:id}); if(rr.error||!rr.data||rr.data.saved!==true)throw new Error('save failed'); } catch (e2) { toast(t('examroom.loginError')); } }
       if(uni==='tu'&&sid.replace(/\s/g,'')&&!saveTuSessionId(String(u.email||em).toLowerCase(),sid.replace(/\s/g,'')))toast(t('student.unset'));
-      startUser(verifiedWebUser(u));
+      startUser(verifiedWebUser(u), uni);
     } catch (e) { setErr(t('otp.err.code')); }
     finally { setSaving(false); }
   };
@@ -10373,7 +10379,7 @@ function AuthScreen() {
       finally{pending.current=false;setSaving(false);}
     }
     if(existing && existing.email===em){S.authScreen=false;emit();return;}
-    startUser({ id: em, email: em });
+    startUser({ id: em, email: em }, uni);
   };
   var setLang = function (v) { LANG = v; try { localStorage.setItem('gradespace.lang', v); } catch (e) { /* ignore */ } emit(); };
   return html`<div className="auth-wrap">
