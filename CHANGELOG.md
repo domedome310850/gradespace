@@ -1,3 +1,7 @@
+## 2026-11-29 — ChatGPT: palette grid and unique random course colors
+
+- Course color picker now has 63 square presets, a draggable saturation/brightness field, hue strip, HEX input and solid/gradient preview. Random action excludes current color and all endpoints in other saved courses; preserves solid/gradient mode. No campus color restriction. Existing solid and gradient storage unchanged. Smoke assertions added; browser CI pending. Cache v29.
+
 ## 2026-11-29 — ChatGPT: compact TU recommendations and custom course gradients
 
 - Compact TU suggestion rows with three visible by default, expandable rules and full limitations; collapse missing list by default. No eligibility changes. Make bulk course picker shortcut visibly clickable. Replace OS color picker with in-app solid/gradient HSL controls and preview, arbitrary endpoints independent of campus; retain existing solid colors and use first endpoint for calendar color tokens. Course card accent supports gradients. Cache v28. Browser/device verification pending.

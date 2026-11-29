@@ -787,6 +787,17 @@ async function runFirstCourseCU(browser) {
   await page.keyboard.press('Escape');
   await page.locator('.course-start-action .btn').nth(1).click();
   await page.locator('#c-name').fill('First course');
+  const cp=page.getByTestId('course-color-picker');
+  await cp.getByTestId('custom-color-open').click();
+  if(await cp.locator('.color-square').count()!==63)errors.push('course color palette incomplete');
+  const initialPaint=await cp.getByTestId('course-color-preview').getAttribute('style');
+  await cp.getByTestId('random-course-color').click();
+  const nextPaint=await cp.getByTestId('course-color-preview').getAttribute('style');
+  if(initialPaint===nextPaint)errors.push('random color repeats current color');
+  await cp.getByTestId('gradient-mode').click();
+  await cp.getByTestId('random-course-color').click();
+  if(!(await cp.getByTestId('course-color-preview').getAttribute('style')).includes('linear-gradient'))errors.push('gradient mode random color missing');
+  await cp.getByTestId('custom-color-open').click();
   await page.locator('.modal-foot .btn.primary').click();
   await page.getByTestId('tour-card').waitFor();
   if(!/4\/5/.test(await page.getByTestId('tour-card').innerText()))errors.push('first CU course should advance to AI');
