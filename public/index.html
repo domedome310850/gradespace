@@ -1367,6 +1367,13 @@ body.is-sorting, body.is-sorting * { cursor: grabbing !important; -webkit-user-s
 .prog-icon { font-size: 20px; line-height: 1.2; }
 .prog-name { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .prog-sub { font-size: 12px; color: var(--muted); }
+.prog-sub.prog-action { display:inline-flex;align-items:center;gap:3px;color:var(--accent-text);font-weight:650;white-space:nowrap; }
+.prog-tile .prog-action svg { flex:none; }
+.plan-sheet .major-row .pick-chips { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); }
+.plan-sheet .major-row .pick-chip { min-height:42px;white-space:normal;overflow-wrap:anywhere;border-color:var(--line-strong); }
+.plan-sheet .major-row .pick-chip[aria-pressed="false"] { background:var(--surface); }
+.plan-sheet .major-row .pick-chip[aria-pressed="true"] { border-color:var(--accent); }
+.plan-sheet .major-row .pick-chip:focus-visible,.prog-tile:focus-visible { outline:2px solid var(--accent);outline-offset:2px; }
 .major-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .when-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .seg-pick { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
@@ -3154,7 +3161,7 @@ en: {
   'exam.room': 'room {r}',
   'plan.stepFaculty': 'Choose faculty and major',
   'plan.stepWhen': 'Year and term',
-  'plan.nMajors': '{n} majors',
+  'plan.nMajors': '{n} majors', 'plan.chooseMajorAction': 'Choose major',
   'plan.oneMajor': 'One programme',
   'plan.facultyFirst': 'Choose a faculty first',
   'plan.nCourses': '{n} courses',
@@ -3823,7 +3830,7 @@ th: {
   'exam.room': 'ห้อง {r}',
   'plan.stepFaculty': 'เลือกคณะและสาขา',
   'plan.stepWhen': 'ชั้นปีและเทอม',
-  'plan.nMajors': '{n} สาขา',
+  'plan.nMajors': '{n} สาขา', 'plan.chooseMajorAction': 'เลือกสาขา',
   'plan.oneMajor': 'สาขาเดียว',
   'plan.facultyFirst': 'เลือกคณะก่อน',
   'plan.nCourses': '{n} วิชา',
@@ -9304,12 +9311,12 @@ function PlanModal(p) {
               }}>
               <span className="prog-icon" aria-hidden="true">${pg.icon}</span>
               <span className="prog-name">${LANG === 'th' ? pg.th : pg.en}</span>
-              <span className="prog-sub">${list.length > 1 ? t('plan.nMajors', { n: list.length }) : t('plan.oneMajor')}</span>
+              <span className=${'prog-sub'+(list.length>1?' prog-action':'')}>${list.length > 1 ? html`<span>${t('plan.chooseMajorAction')}</span><${Icon} n="chevronRight" s=${16}/>` : t('plan.oneMajor')}</span>
             </button>`;
           })}
         </div>
         ${prog && majors.filter(function (m) { return m.g === prog; }).length > 1 && html`<div className="major-row">
-          <span className="planner-sublabel" id="pl-major">${t('plan.stepMajor')}</span>
+          <span className="planner-sublabel" id="pl-major">${t('plan.chooseMajorAction')}</span>
           <div className="pick-chips" role="group" aria-labelledby="pl-major">
             ${majors.filter(function (m) { return m.g === prog; }).map(function (m) {
               return html`<button key=${m.k} type="button" className="pick-chip" aria-label=${LANG === 'th' ? m.th : m.en} aria-pressed=${major === m.k ? 'true' : 'false'}

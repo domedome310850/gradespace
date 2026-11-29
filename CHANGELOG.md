@@ -1,3 +1,7 @@
+## 2026-11-29 — ChatGPT: clearer major selection affordance
+
+- `public/index.html`: replace passive major-count label on multi-major programme tiles with localized Choose major action and chevron; make major choices consistent two-column touch targets, with selected state and keyboard focus. Course selection behavior unchanged. `public/sw.js`: cache v27. Browser CI pending.
+
 ## 2026-11-29 — ChatGPT: shorter study plan buttons
 
 - `public/index.html`: remove required-course count from add-term CTA in both languages; shorten Thai GenEd button to เลือก GenEd. Keep course counts in the picker and underlying behavior unchanged. `public/sw.js`: cache v26. Browser CI pending.
