@@ -3296,7 +3296,7 @@ en: {
   'scan.credits': 'credits not shown, set to 3', 'scan.apply': 'Add {n} course(s)', 'scan.applied': 'Added {a} course(s), updated {u}',
   'scan.again': 'Scan other images', 'scan.notes': 'Notes from AI', 'scan.check': 'AI can misread numbers. Check the scores after adding them.',
   'scan.err.no_key': 'AI scanning isn’t set up on this site yet. The site owner needs to add an AI key in Supabase.',
-  'scan.err.rate': 'The AI is busy right now. Wait a minute and try again.', 'scan.err.failed': 'AI couldn’t read these images. Try again, or use sharper screenshots.',
+  'scan.err.rate': 'The AI is busy right now. Wait a minute and try again.', 'scan.err.quota': 'You’ve used today’s scans. Try again tomorrow, or use Ask your AI.', 'scan.err.signin': 'Sign in with your email code to scan screenshots.', 'scan.err.failed': 'AI couldn’t read these images. Try again, or use sharper screenshots.',
   'scan.err.network': 'Couldn’t connect. Check your internet and try again.', 'scan.err.image': 'Use PNG or JPG images.',
   'scan.err.full': '{n} image(s) not added: the AI can take up to 24 parts per scan. Scan these first, then the rest.',
   'scan.err.big': 'Too many or too large images for one scan. Remove a few and try again.',
@@ -3965,7 +3965,7 @@ th: {
   'scan.credits': 'ไม่พบหน่วยกิต ตั้งไว้ 3', 'scan.apply': 'เพิ่ม {n} วิชา', 'scan.applied': 'เพิ่ม {a} วิชา อัปเดต {u} วิชา',
   'scan.again': 'สแกนภาพอื่น', 'scan.notes': 'หมายเหตุจาก AI', 'scan.check': 'AI อาจอ่านตัวเลขผิดได้ ตรวจคะแนนอีกครั้งหลังเพิ่ม',
   'scan.err.no_key': 'เว็บนี้ยังไม่ได้ตั้งค่า AI ผู้ดูแลเว็บต้องใส่ AI key ใน Supabase ก่อน',
-  'scan.err.rate': 'AI ถูกใช้งานเยอะอยู่ รอสักครู่แล้วลองใหม่', 'scan.err.failed': 'AI อ่านภาพไม่สำเร็จ ลองใหม่ หรือใช้ภาพที่ชัดขึ้น',
+  'scan.err.rate': 'AI ถูกใช้งานเยอะอยู่ รอสักครู่แล้วลองใหม่', 'scan.err.quota': 'วันนี้สแกนครบโควตาแล้ว ลองใหม่พรุ่งนี้ หรือใช้ถาม AI ของคุณ', 'scan.err.signin': 'เข้าสู่ระบบด้วยรหัสทางอีเมลก่อนสแกนภาพ', 'scan.err.failed': 'AI อ่านภาพไม่สำเร็จ ลองใหม่ หรือใช้ภาพที่ชัดขึ้น',
   'scan.err.network': 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'scan.err.image': 'ใช้ไฟล์ภาพ PNG หรือ JPG',
   'scan.err.full': 'ไม่ได้เพิ่ม {n} ภาพ เพราะสแกนครั้งหนึ่งส่งได้ไม่เกิน 24 ส่วน สแกนชุดนี้ก่อนแล้วค่อยสแกนที่เหลือ',
   'scan.err.big': 'ภาพเยอะหรือใหญ่เกินสำหรับการสแกนครั้งเดียว ลบออกบางภาพแล้วลองใหม่',
@@ -9018,16 +9018,22 @@ function ScanModal(p) {
   var target = semId === '__new' ? null : semId;
   var run = function () {
     setErr(null); setStep('scanning');
-    fetch(window.GS_WEB.url + '/functions/v1/gs-scan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: window.GS_WEB.key, Authorization: 'Bearer ' + window.GS_WEB.key },
-      body: JSON.stringify({ lang: LANG, images: Scan.payload(files), hints: Scan.hints(state, target) })
+    // A verified student's session lets gs-scan apply their own daily allowance instead of the shared one.
+    Promise.resolve(S.web && S.web.otp && S.web.client ? S.web.client.auth.getSession() : null).then(function (r) {
+      return r && r.data && r.data.session && r.data.session.access_token;
+    }, function () { return null; }).then(function (token) {
+      return fetch(window.GS_WEB.url + '/functions/v1/gs-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: window.GS_WEB.key, Authorization: 'Bearer ' + (token || window.GS_WEB.key) },
+        body: JSON.stringify({ lang: LANG, images: Scan.payload(files), hints: Scan.hints(state, target) })
+      });
     }).then(function (r) { return r.json().catch(function () { return { error: r.status === 413 ? 'too_large' : r.status >= 500 ? 'timeout' : 'scan_failed' }; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (!x.ok || x.j.error) {
           var code = x.j && x.j.error;
           if (code === 'no_key') setReady(false);
           setErr(code === 'no_key' ? t('scan.err.no_key') : code === 'bad_key' ? t('scan.err.bad_key') : code === 'rate_limited' ? t('scan.err.rate')
+            : code === 'quota' ? t('scan.err.quota') : code === 'sign_in_required' ? t('scan.err.signin')
             : code === 'too_large' || code === 'too_many_images' || code === 'bad_image' ? t('scan.err.big')
             : code === 'timeout' ? t('scan.err.timeout') : t('scan.err.failed'));
           setStep('pick'); return;
@@ -10488,7 +10494,7 @@ function boot() {
     emit();
   });
 }
-window.GradeSpace = { S: S, update: update, Calc: C, Store: Store, switchSpace: switchSpace, courseDisplayTitle: courseDisplayTitle, standardCourseName: standardCourseName, catalogSearch: function (q) { return CATALOG.search(q, 8); }, whatIf: function () { return whatIfCourses(S.state).map(function (r) { return { code: r.c.code, cr: r.cr, max: r.asc[r.maxIdx].label, asc: r.asc.map(function (g) { return g.label + ':' + g.points; }).join(' ') }; }); } };
+window.GradeSpace = { S: S, update: update, openModal: openModal, t: t, Calc: C, Store: Store, switchSpace: switchSpace, courseDisplayTitle: courseDisplayTitle, standardCourseName: standardCourseName, catalogSearch: function (q) { return CATALOG.search(q, 8); }, whatIf: function () { return whatIfCourses(S.state).map(function (r) { return { code: r.c.code, cr: r.cr, max: r.asc[r.maxIdx].label, asc: r.asc.map(function (g) { return g.label + ':' + g.points; }).join(' ') }; }); } };
 boot();
 })();
 

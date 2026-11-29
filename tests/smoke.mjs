@@ -19,7 +19,7 @@ const LIBS = {
 const FAKE_SUPABASE = `window.supabase={createClient:()=>({auth:{
   getSession:async()=>({data:{session:JSON.parse(sessionStorage.getItem('fakeSess')||'null')}}),
   signInWithOtp:async({email})=>{window.__otpTo=email;return {error:null};},
-  verifyOtp:async({email,token})=>{if(token!=='123456')return {data:{},error:{message:'bad code'}};const sess={user:{id:'u-1',email}};sessionStorage.setItem('fakeSess',JSON.stringify(sess));return {data:{user:sess.user,session:sess},error:null};},
+  verifyOtp:async({email,token})=>{if(token!=='123456')return {data:{},error:{message:'bad code'}};const sess={user:{id:'u-1',email},access_token:'h.p.s'};sessionStorage.setItem('fakeSess',JSON.stringify(sess));return {data:{user:sess.user,session:sess},error:null};},
   signOut:async()=>{sessionStorage.removeItem('fakeSess');return {error:null};}},functions:{},rpc:async(fn,args)=>{(window.__rpcs=window.__rpcs||[]).push(fn);
   if(fn==='gs_load'||fn==='gs_me_load')return {data:window.__D?[{data:window.__D,client_updated_at:Date.now()}]:[],error:null};
   if(fn==='gs_exam_device'){
@@ -683,6 +683,24 @@ async function runOTP(browser, width) {
   await page.waitForTimeout(300);
   if(await page.locator('.seg button',{hasText:/^(จุฬาฯ|Chulalongkorn|ธรรมศาสตร์|Thammasat)$/}).count())errors.push('normal verified CU has campus picker');
   await page.evaluate(()=>location.hash='dashboard');
+  // Scanning sends the student's session (not the public key) and explains a used-up daily quota.
+  await page.unroute('**/gs-scan**').catch(()=>{});
+  let scanAuth=null;
+  await page.route('**/functions/v1/gs-scan', route => {
+    if (route.request().method() !== 'POST') return route.fulfill({ body: '{"ready":true}', contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } });
+    scanAuth = route.request().headers()['authorization'];
+    return route.fulfill({ status: 429, body: '{"error":"quota"}', contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.evaluate(()=>GradeSpace.openModal('scan',{}));
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+  await page.locator('.modal input[type=file]').first().setInputFiles({ name: 's.png', mimeType: 'image/png', buffer: png });
+  const runBtn=page.locator('.modal .btn.primary').last();
+  await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.modal .btn.primary')].pop();return b&&!b.disabled;},null,{timeout:5000}).catch(()=>errors.push('scan button never enabled'));
+  await runBtn.click();
+  const quotaText=await page.evaluate(()=>GradeSpace.t('scan.err.quota'));
+  await page.getByText(quotaText).first().waitFor({timeout:5000}).catch(()=>errors.push('scan quota message not shown'));
+  if(scanAuth!=='Bearer h.p.s') errors.push('scan did not send the signed-in session: '+scanAuth);
+  await page.keyboard.press('Escape');
   // Session survives a reload; no sign-in screen.
   await page.reload();
   await page.locator('.dashboard-exam-panel').first().waitFor({timeout:10000}).catch(()=>errors.push('session not restored after reload'));

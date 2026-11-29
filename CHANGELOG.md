@@ -1,3 +1,15 @@
+## 2026-11-29 — Claude: lock down scan costs and prepare end of email-only access
+- `gs-scan`: every scan takes quota from new service-role-only `gs_scan_take` (per verified user, per hashed IP,
+  and a daily total; env `SCAN_DAILY_USER/IP/TOTAL`, `SCAN_REQUIRE_AUTH`). Refuses to scan if the quota check fails.
+  GET no longer says which AI provider is set; upstream error text is logged, not returned.
+- Website: scans send the verified session token when signed in with a code; new bilingual `scan.err.quota` /
+  `scan.err.signin`; `GradeSpace.openModal`/`t` exposed for tests; SW cache v24.
+- Migrations (not applied): `20261129_scan_quota.sql` (apply now, before deploying gs-scan) and
+  `20261129_end_email_only_access.sql` (revokes email-only RPCs from anon; apply only after OTP sign-in is live).
+- Tests: `tests/sql/lockdown.*` (13 checks), smoke OTP run now checks scan auth header and quota message.
+- Files: supabase/functions/gs-scan/index.ts, supabase/migrations/20261129_*.sql, public/index.html, public/sw.js,
+  tests/smoke.mjs, tests/sql/*, docs/secure-signin.md, AGENTS.md.
+
 ## 2026-11-26 — ChatGPT: course-local grade recording reminder
 
 - `public/index.html`: remove the dashboard-wide completed-course banner. Show a bilingual completed-score reminder and direct official-grade action within each calculated course card, in both course grids. Existing official-grade dialog and calculation unchanged. Browser CI pending.

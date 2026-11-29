@@ -2,6 +2,16 @@
 // Secrets (Supabase → Edge Functions → Secrets): GEMINI_API_KEY (free tier) or ANTHROPIC_API_KEY.
 // Optional: SCAN_MODEL to force a specific model id.
 //
+// Abuse protection (2026-11-29): JWT verification is off for this function, so it checks callers itself.
+// - A signed-in student with a confirmed email (Supabase Auth session in Authorization) gets SCAN_DAILY_USER
+//   scans per Bangkok day (default 20).
+// - Anyone else gets SCAN_DAILY_IP per hashed IP per day (default 15 — campus Wi-Fi puts many students
+//   behind one IP), or none when SCAN_REQUIRE_AUTH=true
+//   (switch that on once verified sign-in is live for everyone).
+// - All scans together are capped at SCAN_DAILY_TOTAL per day (default 300), so a leak can't drain the AI key.
+// Quota lives in public.gs_scan_usage via gs_scan_take() (migration 20261129_scan_quota.sql, service role only).
+// If the quota check can't run, the scan is refused rather than allowed.
+//
 // Accuracy measures:
 // - the site sends screenshots at full resolution, with tall ones split into overlapping parts (labelled here);
 // - the site sends the assessments it already knows for each course, so the model mostly matches scores;
@@ -226,6 +236,63 @@ function pick(names: string[]) {
   for (const n of names) { const v = (Deno.env.get(n) || "").trim(); if (v) return v; }
   return "";
 }
+function intEnv(name: string, fallback: number) {
+  const n = parseInt(Deno.env.get(name) || "", 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+const SB_URL = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
+const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY") || "";
+const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+
+// The verified Supabase Auth user behind the request, or null (publishable key, expired or anonymous session).
+async function verifiedUser(req: Request): Promise<string | null> {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  // user sessions are JWTs (three dot-separated parts); the publishable key is not
+  if (!token || token.split(".").length !== 3 || !SB_URL || !(SB_SERVICE || SB_ANON)) return null;
+  try {
+    const r = await fetch(`${SB_URL}/auth/v1/user`, {
+      headers: { apikey: SB_SERVICE || SB_ANON, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) return null;
+    const u = await r.json();
+    return u?.id && u?.email && u?.email_confirmed_at && !u?.is_anonymous ? String(u.id) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function clientIp(req: Request) {
+  const fwd = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  return req.headers.get("cf-connecting-ip") || fwd || req.headers.get("x-real-ip") || "unknown";
+}
+
+// "ok" | "sign_in_required" | "quota" | "quota_unavailable"
+async function takeScan(req: Request): Promise<string> {
+  const user = await verifiedUser(req);
+  if (!user && /^(1|true|yes)$/i.test(Deno.env.get("SCAN_REQUIRE_AUTH") || "")) return "sign_in_required";
+  const subject = user ? `u:${user}` : `ip:${(await sha256(`gradespace-scan:${clientIp(req)}`)).slice(0, 40)}`;
+  const limit = user ? intEnv("SCAN_DAILY_USER", 20) : intEnv("SCAN_DAILY_IP", 15);
+  if (!SB_URL || !SB_SERVICE) return "quota_unavailable";
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/gs_scan_take`, {
+      method: "POST",
+      headers: { apikey: SB_SERVICE, Authorization: `Bearer ${SB_SERVICE}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_subject: subject, p_limit: limit, p_total: intEnv("SCAN_DAILY_TOTAL", 300) }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) return "quota_unavailable";
+    return (await r.json()) === true ? "ok" : "quota";
+  } catch (_) {
+    return "quota_unavailable";
+  }
+}
+
 function keys() {
   return {
     anthropic: pick(["ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "ANTHROPIC_KEY"]),
@@ -237,10 +304,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const reply = (obj: unknown, status = 200) =>
     new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-  // Status check for the app: says whether a key is set, never reveals it.
+  // Status check for the app: says whether scanning is set up, never which provider or key.
   if (req.method === "GET") {
     const k = keys();
-    return reply({ ready: !!(k.anthropic || k.gemini), provider: k.anthropic ? "claude" : k.gemini ? "gemini" : null, maxImages: MAX_IMAGES });
+    return reply({ ready: !!(k.anthropic || k.gemini), maxImages: MAX_IMAGES });
   }
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   try {
@@ -255,6 +322,11 @@ Deno.serve(async (req: Request) => {
 
     const { anthropic, gemini } = keys();
     if (!anthropic && !gemini) return reply({ error: "no_key" }, 503);
+    // Quota last, so malformed requests never use up a student's scans.
+    const allowed = await takeScan(req);
+    if (allowed === "sign_in_required") return reply({ error: "sign_in_required" }, 401);
+    if (allowed === "quota") return reply({ error: "quota" }, 429);
+    if (allowed !== "ok") return reply({ error: "scan_failed" }, 503);
     const forced = Deno.env.get("SCAN_MODEL");
     const noteLang = `\nWrite "notes" in ${lang === "th" ? "Thai" : "English"}.`;
     const firstText = PROMPT + hintText(hints) + noteLang;
@@ -295,8 +367,9 @@ Deno.serve(async (req: Request) => {
     return reply({ courses, notes: Array.isArray(result?.notes) ? result.notes : [], model, check: { found: firstIssues, rechecked, remaining: issues } });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (/timed? ?out|TimeoutError|aborted/i.test(msg)) return reply({ error: "timeout", detail: msg }, 504);
+    if (/timed? ?out|TimeoutError|aborted/i.test(msg)) { console.error("gs-scan", msg); return reply({ error: "timeout" }, 504); }
     const badKey = /api key|api_key|permission|unauthori|invalid.*key|PERMISSION_DENIED/i.test(msg);
-    return reply({ error: msg === "rate_limited" ? "rate_limited" : badKey ? "bad_key" : "scan_failed", detail: msg }, msg === "rate_limited" ? 429 : 500);
+    console.error("gs-scan", msg);
+    return reply({ error: msg === "rate_limited" ? "rate_limited" : badKey ? "bad_key" : "scan_failed" }, msg === "rate_limited" ? 429 : 500);
   }
 });

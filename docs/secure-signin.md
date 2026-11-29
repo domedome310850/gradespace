@@ -24,4 +24,14 @@ This file covers step 1. **Nothing here is live until the owner does the checkli
    `supabase/schema.sql`. Local test: `tests/sql/README.md`. Rollback block at the bottom of the migration.
 4. **Website:** set `otp: true` in `GS_WEB` (index.html) and merge. Everyone signs in once with a code; their data
    is already there.
-5. Later decision: revoke `gs_load` / `gs_save` from `anon` to end email-only access for unverified rows too.
+5. **End email-only access (do this right after step 4 is live):** apply
+   `supabase/migrations/20261129_end_email_only_access.sql`. Until then, any row that never signed in with a code
+   can still be read or overwritten by anyone who types its email. Then set the `gs-scan` secret
+   `SCAN_REQUIRE_AUTH=true`.
+
+## Scan quota (independent of the steps above — do it now)
+`gs-scan` used to accept any request, so anyone could spend the AI key. Order matters:
+1. apply `supabase/migrations/20261129_scan_quota.sql`;
+2. deploy: `supabase functions deploy gs-scan --project-ref jecdbhfnuudmngpqmrrq --no-verify-jwt`.
+Limits per Bangkok day, changeable as Edge Function secrets: `SCAN_DAILY_USER` (verified student, default 20),
+`SCAN_DAILY_IP` (not signed in, per hashed IP, default 15), `SCAN_DAILY_TOTAL` (everyone, default 300).
