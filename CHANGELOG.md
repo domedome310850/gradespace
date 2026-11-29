@@ -1,3 +1,8 @@
+## 2026-11-29 — ChatGPT: preserve campus during new-account signup
+
+- `public/index.html`: pass selected campus explicitly into email and OTP login, retain pending campus while account load retries, and honor the chosen campus for new accounts without importing guest records from a different campus. Existing account campus and archived records remain protected.
+- `tests/smoke.mjs`: regression cases for both campus selections with opposite-campus guest history. `public/sw.js`: cache v24. Browser CI pending; live clean-browser failure has not been reproduced. No database changes or relabeling existing accounts.
+
 ## 2026-11-29 — ChatGPT: CU/TU semester-first onboarding prototype
 
 - Added `docs/prototype/gradespace-semester-flow.html`, a standalone design prototype with mock data. Shared CU/TU flow: select semester, add required courses together or manually/with AI, enter official historical grades or current assessment scores, and review mock AI imports. Preserve existing campus branding and AI copy-paste workflow. No production, database, authentication or calculation code changes.
