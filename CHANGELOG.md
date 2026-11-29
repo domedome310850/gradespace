@@ -1,3 +1,8 @@
+## 2026-11-29 — ChatGPT — study focus and class comparison
+
+- StudyPriority now surfaces conditional next-grade GPA gains and raises focus for a known estimated F. Uses existing event data only; no schedule or exam date changes. Class comparison supports individual assessments and overall course, percentages with comparable units, stored under existing classSnapshot. No probability claim.
+- Files: `public/index.html`, `public/planning-core.js`, `tests/planning.mjs`, `AGENTS.md`. 44 isolated pure JS checks passed, browser CI pending. Catalog/syllabus expansion still needs verified source data; further import review, repeat/transfer policy and device testing remain.
+
 ## 2026-11-29 — ChatGPT — section identity and GPA follow-up
 
 - TU manual course entry now preserves Sec/Group text and leading zeroes, and explicit different TU groups do not match during loose imports. CU numeric identity remains unchanged. No new schedule or exam data.

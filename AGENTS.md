@@ -199,3 +199,5 @@ data and fails on any error or sideways scrolling. Also click through what you c
 - Owner decision (2026-11-29): post-registration grade tracking, no quota/registration tooling. Defer timetable and exam date work. Preserve raw marks including over-max; flag and ask user. First grade review changes on `fix/grade-calculation-review`; remaining section/group, source-backed catalog and syllabus expansion, import review, GPA/advanced-policy consistency and browser CI. No merge/deploy without approval.
 
 - Grade review follow-up: use existing course `section` field for TU Sec/Group (e.g. 0100/02), no schema change; prevent loose explicit cross-group imports. What-if solver uses semester option bounds, official grade input is never prefilled from estimates, confirmed bonus weights can exceed 100. More data and browser verification needed.
+
+- Grade review PR #59 follow-up: StudyPriority conditional GPA gain and estimated-F risk; per-assessment class comparisons within existing classSnapshot. No timetable/exam-date changes. Remaining verified syllabus/catalog data expansion, import edge cases, repeat/transfer policy, and full browser CI. Keep draft until verified.

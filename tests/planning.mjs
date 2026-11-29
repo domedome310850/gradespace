@@ -105,6 +105,11 @@ function run(read,URLCtor=URL) {
   const bonusCourse={...rc,advancedPolicy:{weightReview:C.courseSummary(rc,bonusState).weightKey}};
   check('confirmed bonus weights may estimate above 100',C.courseSummary(bonusCourse,bonusState).expected===110&&C.courseGrade(bonusCourse,bonusState).label==='A');
   check('official grade remains separate',C.courseGrade({...rc,finalGrade:'B'},rs([ar('m',100,110)])).kind==='confirmed');
+
+  const imp=P.nextGradeImpact(72,95,3,18,reviewGrades);
+  check('conditional grade impact weighted by term credits',imp.from==='B'&&imp.to==='A'&&imp.pointsNeeded===8&&Math.abs(imp.gpaDelta-1/6)<1e-9);
+  check('no grade impact if next cutoff unreachable',P.nextGradeImpact(72,78,3,18,reviewGrades)===null);
+  check('no impact without comparable GPA credits',P.nextGradeImpact(72,95,3,0,reviewGrades)===null);
   console.log('Planning checks passed: '+passed);
 }
 run(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'));

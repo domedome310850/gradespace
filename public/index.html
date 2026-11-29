@@ -4219,6 +4219,8 @@ var C = Calc, fmt = C.fmt, fmtT = C.fmtT, toNum = C.toNum, isNum = C.isNum;
 
 /* ================= i18n ================= */
 
+Object.assign(I18N.en, {"review.failRisk":"Current estimate is F; prioritize protecting a pass.","review.gpaImpact":"Estimated {f} → {g}: +{n} course points above estimate, +{p} term GPA if achieved.","review.compareScope":"Compare with class by","review.compareCourse":"Overall course","review.compareUnits":"Use comparable percentages: convert your score, mean and SD to the same 100-point scale."});
+Object.assign(I18N.th, {"review.failRisk":"เกรดคาดการณ์ F ควรให้ความสำคัญกับการสอบผ่าน","review.gpaImpact":"คาดการณ์ {f} → {g}: เพิ่มจากที่คาดอีก {n} คะแนน · GPA เทอม +{p} หากทำได้","review.compareScope":"เปรียบเทียบคะแนนกับห้องตาม","review.compareCourse":"ภาพรวมรายวิชา","review.compareUnits":"ใช้หน่วยเปอร์เซ็นต์เดียวกัน แปลงคะแนน ค่าเฉลี่ย และ SD เป็นสเกลเต็ม 100 ก่อน"});
 Object.assign(I18N.en, {'review.tuSec':'Section / Group (optional)','review.tuSecError':'Enter a section such as 0100 or section/group such as 2300/02'});
 Object.assign(I18N.th, {'review.tuSec':'ตอนเรียน / กลุ่ม (ไม่บังคับ)','review.tuSecError':'ระบุ Sec เช่น 0100 หรือ Sec/Group เช่น 2300/02'});
 Object.assign(I18N.en, {"review.flag":"Check score","review.confirmScore":"Confirm extra credit","review.scoreExplain":"Scores above full marks are saved unchanged. Confirm extra credit or edit before estimating grades.","review.weightExplain":"Confirm only if the instructor uses these exact weights as percentage points out of 100, including any bonus.","review.confirmWeights":"Confirm these weights","review.weightsConfirmed":"Confirmed weights are used as percentage points out of 100.","review.undoConfirmation":"Undo confirmation","review.pendingCalculation":"Review the flagged scores or weights in the course summary first.","review.fallback":"Original target is unreachable. Focus on {g} or the next attainable result."});
@@ -7157,6 +7159,7 @@ function ExamCalendarPanel(p) {
 // Planning heuristics are not probabilities or grade predictions.
 function StudyPriority(p) {
   var more=useState(false), expanded=more[0],setExpanded=more[1];
+  var termCredits=p.courses.reduce(function(n,c){var info=c.finalGrade?C.outcomeMeta(c.finalGrade,c,p.state):null;return n+((c.finalGrade?info&&info.gpa:!isSUCourse(c))?(toNum(c.credits)||0):0);},0);
   var rows=p.courses.filter(function(c){return !c.finalGrade;}).map(function(c){
     var sum=C.courseSummary(c,p.state), mode=gradingModeFor(c), advanced=hasAdvanced(c);
     var event=p.events.filter(function(e){return e.c.id===c.id&&!e.completed&&e.d>=0;}).sort(function(a,b){return a.d-b.d;})[0];
@@ -7172,13 +7175,17 @@ function StudyPriority(p) {
     var pressure=gap==null||advanced||invalid?null:gap/Math.max(1,sum.remaining);
     var tone=finished?'done':invalid||impossible?'review':reached&&!fallback?'done':event&&(event.d<=1||event.d<=3&&pressure!=null&&pressure>=.5)?'urgent':event&&event.d<=7?'soon':'normal';
     var urgency=(event?60/(1+event.d):0)+weight/2+(toNum(c.credits)||0);
-    var score=finished?-100:reached&&!fallback?-20:urgency+(pressure==null?0:30*pressure);
+    var estimate=!invalid&&!advanced&&mode==='criterion'?C.courseGrade(c,p.state,sum):null;
+    var impact=estimate&&estimate.kind==='estimated'&&typeof GSPlanning.nextGradeImpact==='function'?GSPlanning.nextGradeImpact(estimate.pct,sum.maxPossible,toNum(c.credits)||0,termCredits,C.gradesFor(c,p.state)):null;
+    var risk=estimate&&estimate.label==='F'?25:0;
+    var gain=impact?Math.min(12,100*impact.gpaDelta)/(1+impact.pointsNeeded/10):0;
+    var score=finished?-100:reached&&!fallback?-20:urgency+(pressure==null?0:30*pressure)+risk+gain;
     var raw=null;
     if(event&&gap!=null&&!advanced&&!invalid&&!impossible&&!reached){
       var avg=C.requiredExamAverage(target,sum), examRows=sum.pendingRows.filter(function(r){return (r.a.type==='midterm'||r.a.type==='final')&&r.w>0&&isNum(r.max)&&r.max>0;});
       if(avg&&avg.pct<=100&&examRows.length===1&&examRows[0].a.type===event.a.type)raw=fmtT(Math.ceil(Math.max(0,avg.pct)/100*examRows[0].max*100-1e-9)/100)+'/'+fmtT(examRows[0].max);
     }
-    return {c:c,event:event,gap:gap,target:target,targetGrade:targetGrade,fallback:fallback,advanced:advanced,invalid:invalid,impossible:impossible,finished:finished,reached:reached,tone:tone,score:score,raw:raw};
+    return {c:c,event:event,gap:gap,target:target,targetGrade:targetGrade,fallback:fallback,advanced:advanced,invalid:invalid,impossible:impossible,finished:finished,reached:reached,tone:tone,score:score,raw:raw,impact:impact,risk:!!risk};
   }).sort(function(a,b){return b.score-a.score;});
   var active=rows.filter(function(r){return !r.finished;}), finished=rows.filter(function(r){return r.finished;});
   var visible=expanded?active:active.slice(0,3);
@@ -7186,7 +7193,7 @@ function StudyPriority(p) {
     ${!active.length&&html`<div className="study-empty">${t('plan.noStudy')}</div>`}
     <div className="focus-list">${visible.map(function(r,i){
       var reason=r.invalid?t('plan.invalid'):r.impossible?t('plan.unreachable'):r.advanced?t('plan.checkRules'):r.fallback?t('review.fallback',{g:r.fallback.label}):r.reached?t('plan.reached'):r.gap===null?t('plan.noGoal'):r.raw?t('hub.rawNeed',{n:r.raw}):t('plan.gapShort',{n:fmtT(Math.ceil(r.gap*100)/100)});
-      return html`<a key=${r.c.id} href=${'#course-'+r.c.id} className=${'study-row focus-row '+r.tone+(i===0&&!r.reached&&!r.invalid&&!r.impossible?' featured':'')}><div className="focus-day"><b>${r.event?r.event.d===0?'!':r.event.d:'–'}</b><small>${r.event?t(r.event.d===0?'today':'hub.days'):t('hub.noDateShort')}</small></div><div className="study-copy"><span className="focus-action">${t('plan.tone.'+r.tone)}</span><b>${upcomingCourseTitle(r.c)}</b><span>${reason}</span></div><span className="focus-arrow" aria-hidden="true">›</span></a>`;
+      return html`<a key=${r.c.id} href=${'#course-'+r.c.id} className=${'study-row focus-row '+r.tone+(i===0&&!r.reached&&!r.invalid&&!r.impossible?' featured':'')}><div className="focus-day"><b>${r.event?r.event.d===0?'!':r.event.d:'–'}</b><small>${r.event?t(r.event.d===0?'today':'hub.days'):t('hub.noDateShort')}</small></div><div className="study-copy"><span className="focus-action">${t('plan.tone.'+r.tone)}</span><b>${upcomingCourseTitle(r.c)}</b><span>${reason}</span>${r.risk&&html`<span className="small">${t('review.failRisk')}</span>`}${r.impact&&html`<span className="tiny muted">${t('review.gpaImpact',{f:r.impact.from,g:r.impact.to,n:fmtT(r.impact.pointsNeeded),p:fmt(r.impact.gpaDelta,3)})}</span>`}</div><span className="focus-arrow" aria-hidden="true">›</span></a>`;
     })}</div>
     <div className="focus-footer">${finished.length>0&&html`<span className="focus-complete"><${Icon} n="check" s=${14}/>${t('hub.finished',{n:finished.length})}</span>`}${active.length>3&&html`<button type="button" className="btn ghost sm planning-more" aria-expanded=${expanded} onClick=${function(){setExpanded(!expanded);}}>${t(expanded?'plan.less':'plan.more',{n:active.length})} ›</button>`}</div>
     ${finished.length>0&&expanded&&html`<div className="focus-history">${finished.map(function(r){return html`<a key=${r.c.id} href=${'#course-'+r.c.id}>${upcomingCourseTitle(r.c)} · ${t('plan.waitGrades')}</a>`;})}</div>`}
@@ -7195,12 +7202,17 @@ function StudyPriority(p) {
 function ClassComparison(p) {
   var c=p.course,sum=p.sum;
   if(gradingModeFor(c)!=='norm')return null;
-  var st=useState(c.classSnapshot||{}), v=st[0], setV=st[1];
+  var scopes=(sum.rows||[]).filter(function(r){return !r.virtual;});
+  var pick=useState('course'),scope=pick[0],setScope=pick[1];
+  function stored(){var root=c.classSnapshot||{},x=scope==='course'?root:(root.items||{})[scope];return x?{score:x.score,mean:x.mean,sd:x.sd}:{};}
+  var st=useState(stored), v=st[0], setV=st[1];
+  useEffect(function(){setV(stored());},[c.id,scope]);
+  function saveSnapshot(clear){update(function(d){var x=d.courses.find(function(x){return x.id===c.id;});if(!x)return;var root=Object.assign({},x.classSnapshot||{});if(scope==='course'){['score','mean','sd'].forEach(function(k){if(clear)delete root[k];else root[k]=v[k];});}else{var items=Object.assign({},root.items||{});if(clear)delete items[scope];else items[scope]=Object.assign({},v);root.items=items;}x.classSnapshot=root;},{undo:true});if(clear)setV({});}
   var comparison=GSPlanning.compare(v.score,v.mean,v.sd), valid=!!comparison;
   var z=valid?comparison.z:null;
-  return html`<section data-testid="class-comparison" className="card pad"><div className="section-head"><h2>${t('plan.class')}</h2></div><p className="small muted">${t('plan.classHint')}</p><div className="row wrap">${[['score','plan.myScore'],['mean','grading.normMean'],['sd','grading.normStdDev']].map(function(pair){return html`<div key=${pair[0]} style=${{flex:'1 1 100px',minWidth:0}}><div className="label">${t(pair[1])}</div><${NumCell} label=${t(pair[1])} value=${v[pair[0]]} onChange=${function(n){setV(function(old){return Object.assign({},old,{[pair[0]]:n});});}} /></div>`;})}</div>
+  return html`<section data-testid="class-comparison" className="card pad"><div className="section-head"><h2>${t('plan.class')}</h2></div><p className="small muted">${t('plan.classHint')}</p><label className="small">${t('review.compareScope')}<select className="select" value=${scope} onChange=${function(e){setScope(e.target.value);}}><option value="course">${t('review.compareCourse')}</option>${scopes.map(function(r){return html`<option key=${r.id} value=${r.id}>${aName(r.a)}</option>`;})}</select></label><p className="tiny muted">${t('review.compareUnits')}</p><div className="row wrap">${[['score','plan.myScore'],['mean','grading.normMean'],['sd','grading.normStdDev']].map(function(pair){return html`<div key=${pair[0]} style=${{flex:'1 1 100px',minWidth:0}}><div className="label">${t(pair[1])}</div><${NumCell} label=${t(pair[1])} value=${v[pair[0]]} onChange=${function(n){setV(function(old){return Object.assign({},old,{[pair[0]]:n});});}} /></div>`;})}</div>
   ${valid&&html`<div className="stack" style=${{marginTop:12}}>${[['plan.myScore',v.score],['grading.normMean',v.mean]].map(function(pair){return html`<div key=${pair[0]}><div className="row between small"><span>${t(pair[0])}</span><b>${fmtT(pair[1])}%</b></div><div style=${{height:8,background:'var(--surface-3)',borderRadius:8,overflow:'hidden'}}><div style=${{height:8,width:pair[1]+'%',background:pair[0]==='plan.myScore'?'var(--accent)':'var(--muted)'}}></div></div></div>`;})}<p><b>${t('plan.z',{z:fmt(z),d:fmt(v.score-v.mean)})}</b></p></div>`}
-  <div className="row wrap"><button className="btn sm" disabled=${!valid} onClick=${function(){update(function(d){var x=d.courses.find(function(x){return x.id===c.id;});if(x)x.classSnapshot=Object.assign({},v);},{undo:true});}}>${t('save')}</button><button className="btn sm ghost" onClick=${function(){setV({});update(function(d){var x=d.courses.find(function(x){return x.id===c.id;});if(x)x.classSnapshot={};},{undo:true});}}>${t('plan.clear')}</button></div></section>`;
+  <div className="row wrap"><button className="btn sm" disabled=${!valid} onClick=${function(){saveSnapshot(false);}}>${t('save')}</button><button className="btn sm ghost" onClick=${function(){saveSnapshot(true);}}>${t('plan.clear')}</button></div></section>`;
 }
 function ReminderPanel(p){
   var st=useState(function(){try{return localStorage.getItem('gs.reminders.enabled')==='1';}catch(e){return false;}}),enabled=st[0],setEnabled=st[1];
