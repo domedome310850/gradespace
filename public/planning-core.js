@@ -19,7 +19,7 @@
     const fail=reason=>({status:'invalid',reason});
     const pending=()=>({status:'pending'});
     if(!summary||!Array.isArray(summary.rows)||!summary.rows.length)return pending();
-    if(summary.issues?.over||summary.issues?.overMax||Math.abs(summary.totalWeight-100)>0.005)return fail('weights');
+    if(summary.issues?.over||summary.issues?.overMax||Math.abs(summary.totalWeight-100)>0.005&&!summary.issues?.weightConfirmed)return fail('weights');
     if(!['none','nearest','floor','ceil'].includes(p.rounding||'none')||!pct(p.bonus??0))return fail('policy');
     const rows=summary.rows.map(r=>{
       let score=r.graded?r.a.score:sim?.[r.id];
@@ -87,5 +87,16 @@
     }
     return out;
   }
-  return {active,compare,evaluate,range,scenarios};
+
+  // Conditional grade-point gain, not a probability or a promise of a result.
+  function nextGradeImpact(estimate, ceiling, credits, termCredits, grades) {
+    if(!finite(estimate)||!finite(ceiling)||!finite(credits)||!finite(termCredits)||credits<=0||termCredits<credits)return null;
+    const sorted=grades.filter(g=>finite(g.min)&&finite(g.points)&&g.gpa!==false).sort((a,b)=>b.min-a.min);
+    const current=sorted.find(g=>estimate>=g.min-EPS);
+    if(!current)return null;
+    const next=sorted.filter(g=>g.min>estimate+EPS&&g.min<=ceiling+EPS&&g.points>current.points).sort((a,b)=>a.min-b.min)[0];
+    if(!next)return null;
+    return {from:current.label,to:next.label,pointsNeeded:next.min-estimate,gpaDelta:(next.points-current.points)*credits/termCredits};
+  }
+  return {active,compare,evaluate,range,scenarios,nextGradeImpact};
 });

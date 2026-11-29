@@ -75,6 +75,41 @@ function run(read,URLCtor=URL) {
   check('manual exam completion does not need score',E.examCompleted({id:'c',examCompleted:{fin:true}},{assessments:[]},'fin',null));
   check('completion is per exam',!E.examCompleted({id:'c',examCompleted:{fin:true}},{assessments:[]},'mid',null));
   check('graded final detected',E.examCompleted({id:'c'},{assessments:[{courseId:'c',type:'final',status:'graded'}]},'fin',null));
+
+  const reviewGrades=[{label:'A',min:80,points:4},{label:'B',min:70,points:3},{label:'F',min:0,points:0,earns:false}];
+  const rc={id:'r',credits:3,scaleId:'rs',gradingMode:'criterion'};
+  const ar=(id,w,score,max=100,extra=false,type='midterm')=>({id,courseId:'r',type,weight:w,score,max,extra,status:score===null?'pending':'graded'});
+  const rs=assessments=>({assessments,categories:[],scales:[{id:'rs',grades:reviewGrades}],settings:{defaultScaleId:'rs'},outcomes:[]});
+  let rd=rs([ar('m',40,45,40),ar('f',60,30,60)]);
+  check('over-max saved unchanged and flagged',C.courseGrade(rc,rd).needsReview&&rd.assessments[0].score===45);
+  rd.assessments[0].extra=true;
+  check('confirmed extra credit calculated',C.courseGrade(rc,rd).pct===75);
+  rd=rs([ar('m',60,60),ar('f',50,60)]);
+  const rcConfirmed={...rc,advancedPolicy:{weightReview:C.courseSummary(rc,rd).weightKey}};
+  check('overweight requires confirmation',C.courseGrade(rc,rd).needsReview);
+  check('confirmed weights use exact percentage points',C.courseGrade(rcConfirmed,rd).pct===66);
+  rd.assessments[0].weight=61;
+  check('changed layout invalidates confirmation',C.courseGrade(rcConfirmed,rd).needsReview);
+  rd=rs([ar('m',40,30,40)]);
+  check('partial syllabus ceiling',C.bestReachable(C.courseSummary(rc,rd),reviewGrades).label==='A');
+  rd=rs([ar('m',40,null,100,false,'assignment'),ar('f',60,null,60,false,'final')]);
+  check('unknown homework is not assumed full',C.requiredExamAverage(80,C.courseSummary(rc,rd))===null);
+
+  const secHelpers=html.slice(html.indexOf('function splitCourseSection('),html.indexOf('var Scan = (function'));
+  const sectionApi=new Function(secHelpers+';return {sectionOf,sectionKey};')();
+  check('TU group identity preserves leading zero',sectionApi.sectionOf({code:'AC201',section:'0100/02'},{settings:{institution:'tu'}})==='0100/02');
+  check('TU numeric section preserves display padding',sectionApi.sectionOf({code:'AC201',section:'0100'},{settings:{institution:'tu'}})==='0100');
+  check('CU numeric section remains normalized',sectionApi.sectionOf({code:'2601115',section:'0004'},{settings:{institution:'cu'}})==='4');
+  check('section comparison preserves distinct groups',sectionApi.sectionKey('0100/02')!==sectionApi.sectionKey('0100/03')&&sectionApi.sectionKey('0100/02')===sectionApi.sectionKey('100/2'));
+  const bonusState=rs([ar('m',60,100),ar('f',50,null)]);
+  const bonusCourse={...rc,advancedPolicy:{weightReview:C.courseSummary(rc,bonusState).weightKey}};
+  check('confirmed bonus weights may estimate above 100',C.courseSummary(bonusCourse,bonusState).expected===110&&C.courseGrade(bonusCourse,bonusState).label==='A');
+  check('official grade remains separate',C.courseGrade({...rc,finalGrade:'B'},rs([ar('m',100,110)])).kind==='confirmed');
+
+  const imp=P.nextGradeImpact(72,95,3,18,reviewGrades);
+  check('conditional grade impact weighted by term credits',imp.from==='B'&&imp.to==='A'&&imp.pointsNeeded===8&&Math.abs(imp.gpaDelta-1/6)<1e-9);
+  check('no grade impact if next cutoff unreachable',P.nextGradeImpact(72,78,3,18,reviewGrades)===null);
+  check('no impact without comparable GPA credits',P.nextGradeImpact(72,95,3,0,reviewGrades)===null);
   console.log('Planning checks passed: '+passed);
 }
 run(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'));
