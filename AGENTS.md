@@ -121,9 +121,18 @@ data and fails on any error or sideways scrolling. Also click through what you c
   Build → Connect to Git, branch `main`), merging to `main` deploys by itself. Until then, upload
   `public/index.html` in the Cloudflare dashboard.
 - **Edge functions:** `supabase functions deploy <name> --project-ref jecdbhfnuudmngpqmrrq`
-  (`gs-scan`, `reg-sync` and `gened-sync` run with JWT verification off; they check their own token).
+  (`gs-scan`, `reg-sync` and `gened-sync` run with JWT verification off and check callers themselves: the sync
+  functions a token, `gs-scan` a per-user/per-IP daily quota).
 
 ## Open work
+
+- **Security lock-down (2026-11-29, Claude, PR fix/lock-down-data-and-scan) — top priority, before any UI work:**
+  (1) `gs-scan` now needs quota from `gs_scan_take` (migration `20261129_scan_quota.sql`, **apply before deploying
+  the function**); signed-in students send their session, others are limited per hashed IP, plus a daily total.
+  (2) `20261129_end_email_only_access.sql` revokes `gs_load`/`gs_save`/`gs_exam_device` from `anon` — **apply only
+  after** SMTP + `20261126_verified_email_signin.sql` + `GS_WEB.otp=true` are live, then set `SCAN_REQUIRE_AUTH=true`.
+  Until (2) is applied, anyone can read or overwrite unverified students' grades by email. Checklist in
+  `docs/secure-signin.md`; SQL tests in `tests/sql/`.
 
 - **Exam rooms (owner requested on 2026-11-22):** 310 private rules covering 110 courses in `gs_room_data.rules` for 2569/s1/fin. PR #7 now uses `gs_exam_device` and `gs_room_data.device_profiles` with a random browser-specific secret stored per email; no email verification or extra login. Different browsers must re-enter the ID. The original grade store is unchanged (email-only access is not verified identity). One malformed PDF p.3 interval omitted pending faculty confirmation. SQL device-isolation tests passed, browser smoke and deployment pending.
 - **Secure sign-in step 1 (2026-11-26, PR feat/verified-signin):** code-based sign-in built behind `GS_WEB.otp=false`;
