@@ -1043,6 +1043,18 @@ a.me-row:hover{background:var(--surface-2)}.me-row>.ic{color:var(--muted)}
 :root[data-uni="tu"] .dash-whatif{color:var(--tu-gold-text)}
 :root[data-uni="tu"] .seg-pick button[aria-pressed="true"]{background:var(--action);color:var(--action-ink);box-shadow:inset 0 -2px var(--tu-gold)}
 :root[data-uni="tu"] [data-testid="tu-academic"] progress{accent-color:var(--tu-gold-text)}
+.gs-tour-spot { position:fixed; z-index:39; pointer-events:none; border:3px solid var(--accent,#D85588); border-radius:14px; box-shadow:0 0 0 9999px rgba(15,18,29,.55),0 0 0 5px rgba(255,255,255,.9); }
+.gs-tour-card { position:fixed; z-index:40; width:min(420px,calc(100vw - 24px)); left:50%; transform:translateX(-50%); background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:22px; box-shadow:0 12px 38px rgba(0,0,0,.24); padding:16px; }
+.gs-tour-card.gs-tour-top { top:calc(12px + env(safe-area-inset-top,0px)); }
+.gs-tour-card.gs-tour-bottom { bottom:calc(84px + env(safe-area-inset-bottom,0px)); }
+.gs-tour-label { font-size:12px; font-weight:700; color:var(--ink-2); }
+.gs-tour-title { font-size:18px; font-weight:750; margin:6px 0; }
+.gs-tour-card p,.gs-tour-inline p { font-size:14px; line-height:1.5; margin:0 0 10px; color:var(--ink-2); }
+.gs-tour-inline { border:1px solid var(--line); background:var(--surface-2); border-radius:14px; padding:12px; }
+.gs-tour-progress { display:flex; gap:4px; margin:8px 0; }
+.gs-tour-progress i { flex:1; height:4px; border-radius:99px; background:var(--surface-3); }
+.gs-tour-progress i.on { background:var(--accent,#D85588); }
+@media(min-width:768px){.gs-tour-card.gs-tour-bottom{bottom:24px}.gs-tour-card{left:auto;right:24px;transform:none}}
 .thumb-badge { position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,.66); color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
 @media (max-width: 520px) { .scan-score .input { width: 54px; } .scan-row { gap: 8px; padding: 8px 12px; } }
 
@@ -3336,7 +3348,7 @@ en: {
   'tagline': 'Know your grades. Plan your GPA.', 'taglineShort': 'Know your grades. Plan your GPA.',
   'loading': 'Loading your grades…', 'mainNav': 'Main navigation',
   'nav.dashboard': 'Dashboard', 'nav.years': 'Years & semesters', 'nav.courses': 'My courses', 'nav.simulator': 'Grade simulator', 'nav.gpa': 'GPA overview', 'nav.settings': 'Settings', 'nav.feedback':'Feedback', 'nav.help':'Help & feedback', 'helpTab.help': 'Guide & Q&A', 'helpTab.feedback': 'Send feedback',
-  'navShort.dashboard': 'Home', 'navShort.years': 'Years', 'navShort.courses': 'Courses', 'navShort.simulator': 'Simulator', 'navShort.gpa': 'GPA', 'navShort.feedback':'Ideas', 'navShort.help':'Help', 'navShort.me': 'You', 'nav.me': 'You',
+  'navShort.dashboard': 'Home', 'navShort.years': 'Years', 'navShort.courses': 'Courses', 'navShort.simulator': 'Simulator', 'navShort.gpa': 'GPA', 'navShort.feedback':'Ideas', 'navShort.help':'Help', 'navShort.me': 'Profile', 'nav.me': 'Profile',
   'navg.tools': 'Tools', 'navg.more': 'More', 'me.display': 'Display', 'me.more': 'More', 'me.local': 'Not signed in',
   'sync.device': 'Saved on this device', 'sync.account': 'Saved to your account', 'sync.saving': 'Saving…', 'sync.error': 'Saved on this device only',
   'store.device': 'Your data is saved in this browser on this device only. It doesn’t sync to other devices, so export a backup now and then.',
@@ -4005,7 +4017,7 @@ th: {
   'tagline': 'รู้เกรดตัวเอง วางแผน GPA ได้', 'taglineShort': 'รู้เกรดตัวเอง วางแผน GPA ได้',
   'loading': 'กำลังโหลดข้อมูลเกรด…', 'mainNav': 'เมนูหลัก',
   'nav.dashboard': 'ภาพรวม', 'nav.years': 'ชั้นปีและเทอม', 'nav.courses': 'วิชาของฉัน', 'nav.simulator': 'จำลองคะแนน', 'nav.gpa': 'สรุป GPA', 'nav.settings': 'ตั้งค่า', 'nav.feedback':'ข้อเสนอแนะ', 'nav.help':'ช่วยเหลือและข้อเสนอแนะ', 'helpTab.help': 'คู่มือ / ถามตอบ', 'helpTab.feedback': 'ส่งข้อเสนอแนะ',
-  'navShort.dashboard': 'ภาพรวม', 'navShort.years': 'ชั้นปี', 'navShort.courses': 'วิชา', 'navShort.simulator': 'จำลอง', 'navShort.gpa': 'GPA', 'navShort.feedback':'เสนอแนะ', 'navShort.help':'ช่วยเหลือ', 'navShort.me': 'ฉัน', 'nav.me': 'ฉัน',
+  'navShort.dashboard': 'ภาพรวม', 'navShort.years': 'ชั้นปี', 'navShort.courses': 'วิชา', 'navShort.simulator': 'จำลอง', 'navShort.gpa': 'GPA', 'navShort.feedback':'เสนอแนะ', 'navShort.help':'ช่วยเหลือ', 'navShort.me': 'โปรไฟล์', 'nav.me': 'โปรไฟล์',
   'navg.tools': 'เครื่องมือ', 'navg.more': 'อื่น ๆ', 'me.display': 'การแสดงผล', 'me.more': 'เพิ่มเติม', 'me.local': 'ยังไม่ได้เข้าสู่ระบบ',
   'sync.device': 'บันทึกไว้ในเครื่องนี้', 'sync.account': 'บันทึกลงบัญชีแล้ว', 'sync.saving': 'กำลังบันทึก…', 'sync.error': 'บันทึกไว้ในเครื่องนี้เท่านั้น',
   'store.device': 'ข้อมูลถูกบันทึกไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ไม่ซิงก์ไปเครื่องอื่น ควรสำรองข้อมูลเก็บไว้เป็นระยะ',
@@ -5009,6 +5021,8 @@ function TuGenEdModal(p) {
     })}
     <p className="tiny muted">${t('tuge.source')} <a href=${TU_GENED_SOURCE} target="_blank" rel="noopener noreferrer">↗</a></p><//>`;
 }
+Object.assign(I18N.en, {"tour.restart":"Interactive guide","tour.step":"Step {n}/5","tour.skip":"Skip guide","tour.finish":"Finish guide","tour.1t":"Start with your courses","tour.1p":"Tap Courses to set up your classes for this semester.","tour.2t":"Choose courses by major","tour.2p":"Tap the highlighted button to add courses from your study plan.","tour.3t":"Choose your year and major","tour.3p":"Select your program, major, year and term, check your courses, then add them. If your plan is unavailable, add courses manually instead.","tour.3p@tu":"Choose your year and term, then use Sample plan to select your major (where available), or browse courses. Select your actual courses and tap Add.","tour.4t":"Add scores with AI","tour.4p":"Tap Add with AI to import assessment weights and scores from text or screenshots.","tour.5t":"Import and review scores","tour.5p":"Choose your AI assistant, send your course scores and weights, paste its answer back, then review and confirm. Nothing is saved without your approval.","tour.5review":"Check the course, assessment, weight and score before confirming the import.","tour.done":"You're ready! Your GradeSpace guide is complete.","tour.action":"Open highlighted step"});
+Object.assign(I18N.th, {"tour.restart":"แนะนำการใช้งานทีละขั้น","tour.step":"ขั้นตอน {n}/5","tour.skip":"ข้ามคู่มือ","tour.finish":"จบการแนะนำ","tour.1t":"เริ่มจากวิชาของเรา","tour.1p":"กดแท็บวิชา เพื่อเริ่มเพิ่มรายวิชาที่เรียนในเทอมนี้","tour.2t":"เพิ่มวิชาตามสาขา","tour.2p":"กดปุ่มที่ไฮไลต์ เพื่อเลือกวิชาจากแผนการเรียน","tour.3t":"เลือกสาขาและชั้นปี","tour.3p":"เลือกหลักสูตร สาขา ชั้นปี และเทอม ตรวจสอบรายวิชาแล้วกดเพิ่ม หากไม่มีแผนของคุณสามารถเพิ่มวิชาเองได้","tour.3p@tu":"เลือกชั้นปีและเทอม แล้วกดแผนตัวอย่างเพื่อเลือกสาขา (ถ้ามี) หรือค้นหาวิชา เลือกวิชาที่เรียนจริงแล้วกดเพิ่ม","tour.4t":"เพิ่มคะแนนด้วย AI","tour.4p":"กดเพิ่มด้วย AI เพื่อนำเข้าเกณฑ์และคะแนนจากข้อความหรือรูปภาพ","tour.5t":"นำเข้าและตรวจสอบคะแนน","tour.5p":"เลือก AI ที่ใช้ ส่งข้อมูลคะแนนหรือเกณฑ์ แล้วนำคำตอบกลับมาวาง ตรวจสอบและยืนยันก่อนบันทึกจริง","tour.5review":"ตรวจสอบวิชา รายการประเมิน น้ำหนัก และคะแนนให้ถูกต้องก่อนกดยืนยัน","tour.done":"พร้อมใช้งานแล้ว! จบการแนะนำ GradeSpace","tour.action":"เปิดขั้นตอนที่แนะนำ"});
 function t(k, v) {
   // Thammasat overrides: keys ending in "@tu" replace Chula/MyCourseVille wording.
   var s = I18N[LANG] && (!isCU() && I18N[LANG][k + '@tu'] || I18N[LANG][k]);
@@ -6982,7 +6996,7 @@ function EmptyStart() {
       <div className="course-start-step"><b>3</b><span>${t('start.step3')}</span></div>
     </div>
     <div className="course-start-action">
-      <button className="btn primary" onClick=${function () { openModal('plan', {}); }}><${Icon} n="layers" />${t('plan.btn')}</button>
+      <button className="btn primary" data-tour="plan" onClick=${function () { openModal('plan', {}); }}><${Icon} n="layers" />${t('plan.btn')}</button>
       <button className="btn" onClick=${function () { openModal('course', {}); }}><${Icon} n="plus" />${t('start.manual')}</button>
       <${AiEntryButton} />
     </div>
@@ -7542,7 +7556,7 @@ function CoursesPage(p) {
     <div className="page-head"><div><h1>${t('nav.courses')}</h1><p>${t('coursesSub')}</p></div>
       ${state.courses.length > 0 && html`<div className="row courses-actions">
       <button className="btn primary" onClick=${function () { openModal('course', { semesterId: filter || (curSemester(state) || {}).id }); }}><${Icon} n="plus" />${t('addCourse')}</button>
-      <button className="btn" onClick=${function () { openModal('plan', { semesterId: filter || null }); }}><${Icon} n="layers" /><span className="lbl-l">${t('plan.btn')}</span><span className="lbl-s">${t('plan.btnShort')}</span></button>
+      <button className="btn" data-tour="plan" onClick=${function () { openModal('plan', { semesterId: filter || null }); }}><${Icon} n="layers" /><span className="lbl-l">${t('plan.btn')}</span><span className="lbl-s">${t('plan.btnShort')}</span></button>
       <${AiEntryButton} semesterId=${filter || (curSemester(state) || {}).id} /></div>`}</div>
     ${state.courses.length ? html`<div className="filters courses-filters" style=${{ marginBottom: 18 }}>
       <${SemesterSelect} state=${state} value=${filter} allowAll=${true} label=${t('filterSemester')} onChange=${setFilter} style=${{ width: 'auto', minWidth: 180 }} />
@@ -8376,7 +8390,7 @@ function Modal(p) {
     <div className=${'modal' + (p.wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title"
       onKeyDown=${function (e) { if (e.key === 'Enter' && p.onEnter && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); p.onEnter(); } }}>
       <div className="modal-head"><h2 id="modal-title">${p.title}</h2><button className="btn ghost icon" onClick=${p.onClose} aria-label=${t('close')}><${Icon} n="x" /></button></div>
-      <div className="modal-body">${p.children}</div>
+      <div className="modal-body"><${TourInline} />${p.children}</div>
       ${p.foot && html`<div className="modal-foot">${p.foot}</div>`}
     </div></div>`;
 }
@@ -9581,6 +9595,7 @@ function commandItems(state) {
   var both = function (k) { return [I18N.en[k], I18N.th[k]].join(' '); };
   var items = NAV.map(function (n) { var k = 'nav.' + (n.key || n.id); return { g: 'cmd.gPages', icon: n.icon, label: t(k), meta2: both(k), run: function () { location.hash = n.id; } }; });
   items = items.concat([
+    { g: 'cmd.gActions', icon: 'info', label: t('tour.restart'), meta2: both('tour.restart'), run: function () { startGuide(true); } },
     { g: 'cmd.gActions', icon: 'spark', label: t('ai.btn'), meta2: both('ai.btn') + ' chatgpt claude', run: function () { openModal('chat', {}); } },
     { g: 'cmd.gActions', icon: 'trend', label: t('wi.link'), meta2: both('wi.link') + ' what if gpa', run: function () { location.hash = 'gpa'; setTimeout(function () { var el = document.querySelector('[data-testid=whatif]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 120); } },
     { g: 'cmd.gActions', icon: 'clipboard', label: t('askai.title'), meta2: both('askai.title') + ' chatgpt claude gemini', run: function () { openModal('askAi', {}); } },
@@ -9622,7 +9637,7 @@ function AiFab() {
   function open() { seen(); openModal('chat', {}); }
   function hide() { seen(); try { sessionStorage.setItem('gradespace.aifab', 'hidden'); } catch (e) { /* ignore */ } setHidden(true); }
   return html`<div className="ai-fab-wrap">
-    ${intro && !(function(){try{return !!localStorage.getItem(AI_FAB_INTRO_KEY);}catch(e){return false;}})() && html`<div className="ai-fab-intro" role="dialog" aria-labelledby="ai-fab-t"><b id="ai-fab-t">${t('fab.introT')}</b><span>${t(isCU() ? 'fab.introP' : 'fab.introPGeneric')}</span>
+    ${!S.guide && intro && !(function(){try{return !!localStorage.getItem(AI_FAB_INTRO_KEY);}catch(e){return false;}})() && html`<div className="ai-fab-intro" role="dialog" aria-labelledby="ai-fab-t"><b id="ai-fab-t">${t('fab.introT')}</b><span>${t(isCU() ? 'fab.introP' : 'fab.introPGeneric')}</span>
       <div className="row"><button className="btn primary sm" onClick=${open}>${t('fab.try')}</button><button className="btn ghost sm" onClick=${seen}>${t('fab.later')}</button></div></div>`}
     <button className="ai-fab" onClick=${open} aria-label=${t('ai.title')} title=${t('ai.title')}><${Icon} n="spark" s=${26} /></button>
     <button className="ai-fab-x" onClick=${hide} aria-label=${t('fab.hide')} title=${t('fab.hide')}><${Icon} n="x" s=${12} /></button>
@@ -9873,7 +9888,7 @@ function HelpPage(){
     <div className="page-head"><div><h1>${th?'คู่มือและถาม–ตอบ':'Guide & Q&A'}</h1><p>${th?'ทดลองใช้ GradeSpace ดูคำตอบที่พบบ่อย หรือส่งคำถามให้ผู้ดูแล':'Learn GradeSpace, review frequently asked questions, and ask the admin.'}</p></div></div>
     <section className="card pad"><h2 className="help-h2">${th?'ทดลองใช้งานใน 4 ขั้นตอน':'Try GradeSpace in 4 steps'}</h2>
       <div className="help-steps">${[th?'1. เปิด “วิชาของฉัน”':'1. Open My courses',th?'2. เลือกวิชา ปี เทอม และ Sec ให้ตรง':'2. Pick the course, year, term and section',th?'3. กรอกคะแนนที่ได้รับจริง':'3. Enter your received scores',th?'4. ดูคะแนนสะสมและลองจำลองคะแนน':'4. Check progress and simulate'].map(function(x,i){return html`<div className="help-step" key=${i}><span>${i+1}</span><p>${x.slice(3)}</p></div>`;})}</div>
-      <a className="btn primary" href="#courses">${th?'เริ่มที่วิชาของฉัน':'Open My courses'}</a></section>
+      <button className="btn primary" data-testid="tour-restart-help" onClick=${function () { startGuide(true); }}>${t('tour.restart')}</button></section>
     <section className="card pad"><h2 className="help-h2">${th?'คำถามที่พบบ่อย':'Frequently asked questions'}</h2>
       <div className="help-faq">${questions.map(function(item,i){return html`<details key=${i} className="help-accordion"><summary>${item[0]}</summary><p>${item[1]}</p></details>`;})}</div>
     </section>
@@ -9941,9 +9956,71 @@ function MePage(p) {
     </div>
     <h2 className="me-h">${t('me.more')}</h2>
     <div className="card me-list">
+      <button type="button" className="me-row" data-testid="tour-restart" onClick=${function () { startGuide(true); }}><${Icon} n="info" /><span className="grow">${t('tour.restart')}</span><${Icon} n="chevronRight" /></button>
       ${links.map(function (n) { return html`<a key=${n.id} className="me-row" href=${'#' + n.id}><${Icon} n=${n.icon} /><span className="grow">${t('nav.' + (n.key || n.id))}</span><${Icon} n="chevronRight" /></a>`; })}
     </div>
   </div>`;
+}
+/* Interactive first-run guide: browser-local, never mutates student records. */
+function guideKey() { return 'gradespace.guide.v1:' + (S.localKey || 'guest'); }
+function guideSeen() { try { return localStorage.getItem(guideKey()) === '1'; } catch(e) { return !!S.guideDismissed; } }
+function guideSignature(state) { return JSON.stringify((state.assessments || []).map(function(a){ return [a.id,a.score,a.weight,a.max]; })); }
+function startGuide(replay) {
+  S.guide = { key:guideKey(), uni:uniOf(S.state), phase:replay && S.state.courses.length ? 'ai' : 'courses', count:S.state.courses.length, scores:guideSignature(S.state) };
+  S.firstCourseAiPending = false;
+  if(replay) go('courses');
+  emit();
+}
+function finishGuide(done) {
+  try { localStorage.setItem(guideKey(),'1'); } catch(e) { S.guideDismissed=true; }
+  S.guide=null; S.firstCourseAiPending=false; emit();
+  if(done) toast(t('tour.done'));
+}
+function guideNumber(route) {
+  var g=S.guide, m=S.modal && S.modal.type;
+  if(!g || g.key!==guideKey() || g.uni!==uniOf(S.state)) return 0;
+  if(g.phase==='courses'){
+    if(m==='plan'||m==='studyplan'||m==='tuPlan'||m==='course') return 3;
+    if(m) return 0;
+    return route.page==='courses' ? 2 : 1;
+  }
+  if(m==='chat'||m==='askAi'||m==='scan') return 5;
+  return m ? 0 : 4;
+}
+function GuideText(p) {
+  return html`<${React.Fragment}>
+    <div className="row between wrap"><span className="gs-tour-label">${t('tour.step',{n:p.n})}</span><button type="button" className="btn ghost sm" data-testid="tour-skip" onClick=${function(){finishGuide(false);}}>${t('tour.skip')}</button></div>
+    <div className="gs-tour-progress" aria-hidden="true">${[1,2,3,4,5].map(function(n){return html`<i key=${n} className=${n<=p.n?'on':''}></i>`;})}</div>
+    <div className="gs-tour-title">${t('tour.'+p.n+'t')}</div>
+    <p>${t(p.n===5 && S.modal && S.modal.type==='scan'?'tour.5review':'tour.'+p.n+'p')}</p>
+  <//>`;
+}
+function TourInline() {
+  var n=guideNumber(parseHash());
+  if(n!==3 && n!==5) return null;
+  return html`<aside className="gs-tour-inline" data-testid="tour-inline" role="status"><${GuideText} n=${n}/>${n===5&&html`<button type="button" className="btn sm" onClick=${function(){finishGuide(false);}}>${t('tour.finish')}</button>`}</aside>`;
+}
+function GuideOverlay(p) {
+  var n=guideNumber(p.route), st=useState(null),rect=st[0],setRect=st[1];
+  var selectors=n===1?['.bottomnav a[href="#courses"]','.side a[href="#courses"]']:n===2?['[data-tour="plan"]']:['[data-testid="course-ai"]','[data-testid="nav-ai"]','[data-testid="sidebar-ai"]'];
+  function target(){for(var i=0;i<selectors.length;i++){var el=document.querySelector(selectors[i]);if(el&&el.getClientRects().length&&el.getBoundingClientRect().width)return el;}return null;}
+  useEffect(function(){
+    if(!n||n===3||n===5){setRect(null);return;}
+    var el=target();if(el){var r=el.getBoundingClientRect();if(r.top<0||r.bottom>window.innerHeight)el.scrollIntoView({block:'center'});}
+    function measure(){var el=target(),r=el&&el.getBoundingClientRect();setRect(r&&r.bottom>0&&r.top<window.innerHeight?{left:Math.max(2,r.left-4),top:Math.max(2,r.top-4),width:Math.min(window.innerWidth-4,r.width+8),height:r.height+8}:null);}
+    measure();window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);
+    var timer=setTimeout(measure,180);
+    return function(){clearTimeout(timer);window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
+  },[n,p.route.page,p.state]);
+  if(!n||n===3||n===5)return null;
+  var top=rect&&rect.top>window.innerHeight*.48;
+  return html`<${React.Fragment}>
+    ${rect&&html`<div className="gs-tour-spot" style=${rect} aria-hidden="true"></div>`}
+    <aside className=${'gs-tour-card '+(top?'gs-tour-top':'gs-tour-bottom')} data-testid="tour-card" aria-label=${t('tour.restart')}>
+      <${GuideText} n=${n}/>
+      <button type="button" className="btn primary sm" onClick=${function(){var el=target();if(el)el.click();else if(n===1)go('courses');else if(n===2)openModal('plan',{});else openModal('chat',{});}}>${t('tour.action')}</button>
+    </aside>
+  <//>`;
 }
 function App() {
   var state = useApp();
@@ -9951,7 +10028,17 @@ function App() {
   var personal = usePersonalExams(state);
   LANG = state.settings.lang || LANG;
   useEffect(function () {
+    var key=guideKey(), g=S.guide;
+    if(g && (g.key!==key || g.uni!==uniOf(state))){ S.guide=null; g=null; }
+    if(!g && !guideSeen() && !hasRealCourseHistory(state) && !state.settings.firstCourseAiSeen){ startGuide(false); return; }
+    if(!g || S.modal) return;
+    if(g.phase==='courses' && state.courses.length>g.count){
+      g.phase='ai'; g.scores=guideSignature(state); S.firstCourseAiPending=false; emit();
+    } else if(g.phase==='ai' && guideSignature(state)!==g.scores){ finishGuide(true); }
+  },[state,S.modal,route.page]);
+  useEffect(function () {
     // Do not interrupt Save & add another or any open dialog; show once after the add flow closes.
+    if (S.guide) { S.firstCourseAiPending=false; return; }
     if (!S.firstCourseAiPending || S.modal) return;
     S.firstCourseAiPending = false;
     if (hasRealCourseHistory(S.state)) openModal('chat', { firstCourse: true });
@@ -10006,6 +10093,7 @@ function App() {
     </nav>
     <${AiFab} />
     <${ModalHost} />
+    <${GuideOverlay} route=${route} state=${state} />
     <div className="toasts" role="status" aria-live="polite">${S.toasts.map(function (x) {
       return html`<div key=${x.id} className="toast"><span>${x.msg}</span>${x.undo && S.undo && html`<button onClick=${function () { doUndo(x.id); }}>${t('undo')}</button>`}</div>`;
     })}</div>
@@ -10047,6 +10135,7 @@ var EMAIL_KEY = 'gradespace.email';
 function initialOf(user) { return ((user && user.email) || '?').trim().charAt(0).toUpperCase(); }
 function freshState() { var e = Store.emptyState(); e.settings.lang = LANG; return e; }
 function stopSync() {
+  S.guide=null;
   S.firstCourseAiPending = false;
   // Flush the last pending local edit before changing identity/storage keys.
   if (localTimer && S.state) Store.Local.save(S.state, S.localKey);

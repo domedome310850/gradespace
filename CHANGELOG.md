@@ -1,3 +1,7 @@
+## 2026-11-29 — ChatGPT: interactive first-run guide and Profile
+
+- `public/index.html`: bilingual five-step, click-through spotlight guide for empty new accounts, existing CU/TU plan picker, and existing AI review flow. Skip/replay via Profile, Help and command menu; browser-local completion; no student-data or backend changes. Profile replaces You/ฉัน. Suppresses overlapping first-course AI tip while guide is active. `public/sw.js`: cache v24. Browser smoke and visual verification pending (local GitHub DNS unavailable).
+
 ## 2026-11-26 — ChatGPT: course-local grade recording reminder
 
 - `public/index.html`: remove the dashboard-wide completed-course banner. Show a bilingual completed-score reminder and direct official-grade action within each calculated course card, in both course grids. Existing official-grade dialog and calculation unchanged. Browser CI pending.
