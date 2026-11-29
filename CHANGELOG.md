@@ -1,3 +1,7 @@
+## 2026-11-29 — ChatGPT: stable modal sizes and tap course rows
+
+- `public/index.html`: fixed responsive shell height for study-plan setup, course plan picker, and both AI import tabs; internal scroll, anchored title/footer, stable major-chip widths. CU plan course row toggles selection when tapped outside controls; native label and checkbox retained; Sec controls isolated. TU already uses a full-row label. `tests/smoke.mjs`: modal geometry and row selection assertions. `public/sw.js`: cache v25. Browser CI/device check pending.
+
 ## 2026-11-29 — ChatGPT: interactive first-run guide and Profile
 
 - `public/index.html`: bilingual five-step, click-through spotlight guide for empty new accounts, existing CU/TU plan picker, and existing AI review flow. Skip/replay via Profile, Help and command menu; browser-local completion; no student-data or backend changes. Profile replaces You/ฉัน. Suppresses overlapping first-course AI tip while guide is active. `public/sw.js`: cache v24. Browser smoke and visual verification pending (local GitHub DNS unavailable).

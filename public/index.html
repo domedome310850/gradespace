@@ -1055,6 +1055,23 @@ a.me-row:hover{background:var(--surface-2)}.me-row>.ic{color:var(--muted)}
 .gs-tour-progress i { flex:1; height:4px; border-radius:99px; background:var(--surface-3); }
 .gs-tour-progress i.on { background:var(--accent,#D85588); }
 @media(min-width:768px){.gs-tour-card.gs-tour-bottom{bottom:24px}.gs-tour-card{left:auto;right:24px;transform:none}}
+.modal.stable-sheet { display:flex; flex-direction:column; overflow:hidden; height: min(780px, 86vh); height:min(780px,86dvh); }
+.modal.stable-sheet .modal-head,.modal.stable-sheet .modal-foot { flex:none; }
+.modal.stable-sheet .modal-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; overflow-anchor:none; scrollbar-gutter:stable; }
+.modal.stable-sheet .modal-body > * { flex-shrink:0; }
+.modal.stable-sheet.ai-sheet { height:min(840px,90vh); height:min(840px,90dvh); }
+.modal.stable-sheet .modal-foot { border-top:1px solid var(--line); background:var(--surface); }
+.modal.stable-sheet .pick-chip { font-weight:600; }
+.modal.stable-sheet .planner-num { font-variant-numeric:tabular-nums; }
+.modal.study-sheet .pick-chips { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); }
+.modal.study-sheet .pick-chip { min-height:38px; white-space:normal; overflow-wrap:anywhere; }
+.modal.ai-sheet .askai-tabs { position:sticky; top:0; z-index:2; background:var(--surface); padding-bottom:6px; }
+.modal.ai-sheet [data-testid="askai-paste"] { min-height:clamp(160px,33dvh,320px); }
+.plan-select-row { cursor:pointer; }
+.plan-select-row:hover { border-color:var(--accent); }
+.plan-select-row.is-picked { border-color:var(--accent); }
+.plan-select-row .plan-course-sec { cursor:default; }
+@media(max-width:560px){.modal.stable-sheet{height:84vh;height:84dvh}.modal.stable-sheet.ai-sheet{height:90vh;height:90dvh}.modal.stable-sheet .modal-body{scrollbar-gutter:auto}}
 .thumb-badge { position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,.66); color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
 @media (max-width: 520px) { .scan-score .input { width: 54px; } .scan-row { gap: 8px; padding: 8px 12px; } }
 
@@ -6444,7 +6461,7 @@ function StudyPlanModal(p) {
           onClick=${function () { pickFrom(y, k); }}>${majorLabel(k)}</button>`;
       })}</div>`;
   };
-  return html`<${Modal} title=${t('sp.modalTitle')} onClose=${closeModal} foot=${html`
+  return html`<${Modal} title=${t('sp.modalTitle')} stable="study-sheet" onClose=${closeModal} foot=${html`
     <button className="btn" onClick=${closeModal}>${t('cancel')}</button>
     <button className="btn primary" disabled=${!ok} onClick=${save}>${t('save')}</button>`}>
     <p className="small muted" style=${{ margin: 0 }}>${t('sp.modalIntro')}</p>
@@ -8387,7 +8404,7 @@ function Modal(p) {
     return function () { document.removeEventListener('keydown', k); if (prev && prev.focus) try { prev.focus(); } catch (e) { /* ignore */ } };
   }, []);
   return html`<div className="overlay" onMouseDown=${function (e) { if (e.target === e.currentTarget) p.onClose(); }}>
-    <div className=${'modal' + (p.wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title"
+    <div className=${'modal' + (p.wide ? ' wide' : '') + (p.stable ? ' stable-sheet '+p.stable : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title"
       onKeyDown=${function (e) { if (e.key === 'Enter' && p.onEnter && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); p.onEnter(); } }}>
       <div className="modal-head"><h2 id="modal-title">${p.title}</h2><button className="btn ghost icon" onClick=${p.onClose} aria-label=${t('close')}><${Icon} n="x" /></button></div>
       <div className="modal-body"><${TourInline} />${p.children}</div>
@@ -9268,7 +9285,7 @@ function PlanModal(p) {
   };
   var lastOpt = null;
   var yearOfPlan = plan && yearOfLevel(state, plan.year);
-  return html`<${Modal} title=${t('plan.title')} wide=${true} onClose=${closeModal} foot=${html`
+  return html`<${Modal} title=${t('plan.title')} stable="plan-sheet" wide=${true} onClose=${closeModal} foot=${html`
     <button className="btn" onClick=${closeModal}>${t('cancel')}</button>
     <button className="btn primary" disabled=${!codes.length} onClick=${apply}>${t('plan.add', { n: codes.length })}</button>`}>
     <p className="small muted" style=${{ margin: 0 }}>${t('plan.intro')}</p>
@@ -9339,8 +9356,11 @@ function PlanModal(p) {
         if (it.opt && it.opt !== lastOpt) head = html`<div className="label" style=${{ marginTop: 6 }}>${it.opt === 'e' ? t('plan.electives') : t('plan.chooseOne')}</div>`;
         lastOpt = it.opt || null;
         return html`<${React.Fragment} key=${it.c}>${head}
-          <div className="scan-item">
-            <input id=${'plan-course-'+it.c} type="checkbox" aria-label=${LANG==='th'?'เพิ่มวิชา '+x.n:'Add '+x.n} checked=${!!chosen[it.c]} onChange=${function (e) { var m = Object.assign({}, chosen); m[it.c] = e.target.checked; setChosen(m); }} />
+          <div className=${'scan-item plan-select-row'+(chosen[it.c]?' is-picked':'')} data-testid="plan-select-row" onClick=${function(e){
+            if(e.target.closest('input,select,textarea,button,a,label,.plan-course-sec'))return;
+            setChosen(function(old){var m=Object.assign({},old);m[it.c]=!old[it.c];return m;});
+          }}>
+            <input id=${'plan-course-'+it.c} type="checkbox" aria-label=${LANG==='th'?'เพิ่มวิชา '+x.n:'Add '+x.n} checked=${!!chosen[it.c]} onChange=${function (e) { var checked=e.target.checked;setChosen(function(old){var m=Object.assign({},old);m[it.c]=checked;return m;}); }} />
             <div className="grow">
               <div className="row wrap" style=${{ gap: 8 }}><span className="num small muted">${it.c}</span><label htmlFor=${'plan-course-'+it.c} style=${{fontWeight:700,cursor:'pointer'}}>${niceName(x.n)}</label>
                 ${su && html`<span className="chip sky">${t('plan.suNotGpa')}</span>`}${h && html`<span className="chip sky">${t('plan.have')}</span>`}</div>
@@ -9517,6 +9537,8 @@ function parseAskAi(text) {
 function AskAiModal(p) {
   var state = useApp(), cur = state.semesters.find(function (s) { return s.id === (p.props && p.props.semesterId); }) || curSemester(state);
   var ts = useState(p.props && p.props.step === 'paste' ? 'paste' : 'copy'), tab = ts[0], setTab = ts[1];
+  var tabRef=useRef(null);
+  function changeTab(v) { if(v===tab)return; setTab(v); var body=tabRef.current&&tabRef.current.closest('.modal-body'); if(body)body.scrollTop=0; }
   var prompt = askAiPrompt(state, cur && cur.id);
   var ps = useState(''), pasted = ps[0], setPasted = ps[1];
   var es = useState(null), err = es[0], setErr = es[1];
@@ -9560,9 +9582,9 @@ function AskAiModal(p) {
     if (r.error) { setErr(r.error); return; }
     closeModal(); openModal('scan', { semesterId: cur && cur.id, preset: { courses: r.courses }, title: t('askai.reviewT') });
   }
-  return html`<${Modal} title=${t('askai.title')} onClose=${closeModal} wide=${true}>
+  return html`<${Modal} title=${t('askai.title')} stable="ai-sheet" onClose=${closeModal} wide=${true}>
     <div className="stack" data-testid="ask-ai" style=${{ gap: 12 }}>
-      <${Seg} label=${t('askai.title')} value=${tab} onChange=${setTab} options=${[{ v: 'copy', l: t('askai.step1') }, { v: 'paste', l: t('askai.step2') }]} />
+      <div className="askai-tabs" ref=${tabRef}><${Seg} label=${t('askai.title')} value=${tab} onChange=${changeTab} options=${[{ v: 'copy', l: t('askai.step1') }, { v: 'paste', l: t('askai.step2') }]} /></div>
       ${tab === 'copy' ? html`<${React.Fragment}>
         <div className="askai-guide" data-testid="askai-guide">
           <h3>${t('askai.exampleH')}</h3>
@@ -9581,7 +9603,7 @@ function AskAiModal(p) {
           <textarea className="input askai-text" readOnly=${true} value=${prompt} data-testid="askai-prompt" onFocus=${function (e) { e.target.select(); }} aria-label=${t('askai.step1')}></textarea>
         </details>
         <p className="tiny muted askai-privacy">${t('askai.privacy')} ${t('askai.hidePrivate')}</p>
-        <button className="btn ghost sm" style=${{ justifySelf: 'start' }} onClick=${function () { setTab('paste'); }}>${t('askai.next')} ›</button>
+        <button className="btn ghost sm" style=${{ justifySelf: 'start' }} onClick=${function () { changeTab('paste'); }}>${t('askai.next')} ›</button>
       <//>` : html`<${React.Fragment}>
         <p className="small" style=${{ margin: 0 }}>${t('askai.pasteIntro')}</p>
         <textarea className="input askai-text" value=${pasted} data-testid="askai-paste" placeholder=${t('askai.pastePh')} onChange=${function (e) { setPasted(e.target.value); setErr(null); }} aria-label=${t('askai.step2')}></textarea>

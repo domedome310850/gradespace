@@ -235,7 +235,10 @@ async function run(browser, lang, width) {
   if(!(await page.evaluate((p)=>window.__copied===p,prompt))) errors.push('ask-AI did not copy the instruction before opening');
   if(!prompt.includes('```gradespace')||!prompt.includes('2900111')) errors.push('ask-AI text lacks format or known courses');
   if(prompt.includes('test@example.com')||prompt.includes('6940102426')) errors.push('ask-AI text leaks email or student ID');
+  const aiBefore=await page.locator('.modal.ai-sheet').boundingBox();
   await page.getByTestId('ask-ai').locator('.seg button').nth(1).click();
+  const aiAfter=await page.locator('.modal.ai-sheet').boundingBox();
+  if(!aiBefore||!aiAfter||Math.abs(aiBefore.y-aiAfter.y)>1||Math.abs(aiBefore.height-aiAfter.height)>1)errors.push('AI modal jumps when switching tabs');
   await page.getByTestId('askai-paste').fill('Here you go!\n```gradespace\n{"gradespace":2,"courses":[{"code":"2900111","assessments":[{"name":"HW5","type":"homework","score":4,"max":5}]},{"code":"2603111","name":"Principles of Economics","credits":3,"assessments":[{"name":"Midterm","type":"midterm","weight":30,"score":24,"max":30}]}]}\n```');
   await page.getByTestId('askai-check').click();
   await page.locator('.scan-item').first().waitFor();
@@ -758,6 +761,29 @@ async function runFirstCourseCU(browser) {
   await page.locator('[data-tour="plan"]').click();
   await page.getByTestId('tour-inline').waitFor();
   if(!/3\/5/.test(await page.getByTestId('tour-inline').innerText()))errors.push('plan guide not at step three');
+  const plan=page.locator('.modal.plan-sheet');
+  const b0=await plan.boundingBox();
+  for(const idx of [1,2,0]){
+    await plan.locator('.prog-tile').nth(idx).click();
+    const b=await plan.boundingBox();
+    if(!b0||!b||Math.abs(b0.y-b.y)>1||Math.abs(b0.height-b.height)>1)errors.push('course plan modal jumps on program change');
+  }
+  await plan.locator('.prog-tile').nth(1).click();
+  await plan.locator('.pick-chip').first().click();
+  await plan.locator('.seg-pick').first().locator('button:enabled').first().click();
+  await plan.locator('.seg-pick').nth(1).locator('button:enabled').first().click();
+  const row=plan.getByTestId('plan-select-row').first();
+  await row.waitFor();
+  const cb=row.locator('input[type=checkbox]');
+  const was=await cb.isChecked();
+  await row.locator('.num').first().click();
+  if((await cb.isChecked())===was)errors.push('course code row tap did not toggle');
+  await row.locator('label').first().click();
+  if((await cb.isChecked())!==was)errors.push('course name tap did not toggle');
+  if(was&&await row.locator('.plan-course-sec input,.plan-course-sec select').count()){
+    await row.locator('.plan-course-sec input,.plan-course-sec select').first().click();
+    if(!(await cb.isChecked()))errors.push('section input toggles course');
+  }
   await page.keyboard.press('Escape');
   await page.locator('.course-start-action .btn').nth(1).click();
   await page.locator('#c-name').fill('First course');

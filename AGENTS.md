@@ -193,3 +193,5 @@ data and fails on any error or sideways scrolling. Also click through what you c
 - Owner requested trash icon on each course card; reuse existing confirmation and undo. Deleted course and related assessments/categories no longer contribute to semester/cumulative GPA; test confirmed and estimated modes in CU/TU. Browser CI pending.
 
 - Owner requested interactive first-run spotlight guide and Profile rename (2026-11-29). Five-step course/plan/AI flow, browser-local skip/replay. No auth or data schema changes. Browser smoke/visual verification pending; do not merge until owner approves.
+
+- Owner requested stable study-plan and AI import modal heights, and tapping course rows rather than checkbox alone (2026-11-29). Scoped CSS/row changes; no data or backend changes. Smoke assertions added; browser CI/device check pending.
