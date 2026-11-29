@@ -1,3 +1,7 @@
+## 2026-11-29 — ChatGPT: shorter study plan buttons
+
+- `public/index.html`: remove required-course count from add-term CTA in both languages; shorten Thai GenEd button to เลือก GenEd. Keep course counts in the picker and underlying behavior unchanged. `public/sw.js`: cache v26. Browser CI pending.
+
 ## 2026-11-29 — ChatGPT: stable modal sizes and tap course rows
 
 - `public/index.html`: fixed responsive shell height for study-plan setup, course plan picker, and both AI import tabs; internal scroll, anchored title/footer, stable major-chip widths. CU plan course row toggles selection when tapped outside controls; native label and checkbox retained; Sec controls isolated. TU already uses a full-row label. `tests/smoke.mjs`: modal geometry and row selection assertions. `public/sw.js`: cache v25. Browser CI/device check pending.

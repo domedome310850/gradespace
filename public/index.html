@@ -3265,7 +3265,7 @@ en: {
   'sp.title': 'My study plan', 'sp.nextTitle': 'Coming up: {term}', 'sp.termLabel': 'Year {y} · Term {t}',
   'sp.noneYet': 'Pick your programme once; each new term then fills in its required courses.', 'sp.guessed': '(guessed from your courses)',
   'sp.change': 'Change', 'sp.setupShort': 'Set up', 'sp.setup': 'Set up my study plan', 'sp.pickMajorFor': 'Choose your major for Year {y}',
-  'sp.addTerm': 'Add {term} with {n} required courses', 'sp.addTermEmpty': 'Add {term}', 'sp.addReq': 'Add this term’s {n} required courses',
+  'sp.addTerm': 'Add {term} with required courses', 'sp.addTermEmpty': 'Add {term}', 'sp.addReq': 'Add this term’s {n} required courses',
   'sp.plusChoice': '+ {n} to choose from', 'sp.semExists': 'This term is created but has no courses yet.', 'sp.seeAll': 'Whole plan',
   'sp.allYears': 'See all 4 years', 'sp.done': 'Added', 'sp.next': 'Next', 'sp.later': 'Later', 'sp.needMajor': 'Choose a major to see the courses',
   'sp.noPlanShort': 'No published plan for this term; add courses yourself', 'sp.noPlan': 'No published plan for this term yet, so the term was created empty. Add your courses.',
@@ -3930,11 +3930,11 @@ th: {
   'ge.special': 'กลุ่มพิเศษ', 'ge.specialTip': 'เปิดให้บางกลุ่มเท่านั้น ตรวจเงื่อนไขใน Reg', 'ge.taken': 'เคยลงแล้ว',
   'ge.noTime': 'ไม่ระบุเวลาเรียน', 'ge.clashWith': 'ชนกับ {c}', 'ge.final': 'สอบปลายภาค {d}', 'ge.secFor': 'Sec ของ {n}', 'ge.add': 'เพิ่ม', 'ge.added': 'เพิ่ม {n} แล้ว',
   'ge.more': 'ยังมีอีก {n} วิชา พิมพ์ค้นหาเพื่อกรอง', 'ge.source': 'รายชื่อจาก gened.chula.ac.th ตอนเรียนและเวลาจาก Reg จุฬาฯ ตรวจใน Reg อีกครั้งก่อนลงทะเบียน',
-  'ge.btn': 'เลือกวิชา GenEd', 'ge.btnFor': 'เลือก GenEd ของ {s}',
+  'ge.btn': 'เลือก GenEd', 'ge.btnFor': 'เลือก GenEd ของ {s}',
   'sp.title': 'แผนการเรียนของฉัน', 'sp.nextTitle': 'ถัดไป: {term}', 'sp.termLabel': 'ปี {y} เทอม {t}',
   'sp.noneYet': 'เลือกหลักสูตรครั้งเดียว แล้วเทอมใหม่จะเติมวิชาบังคับให้เอง', 'sp.guessed': '(เดาจากวิชาที่ลงไว้)',
   'sp.change': 'แก้ไข', 'sp.setupShort': 'ตั้งค่า', 'sp.setup': 'ตั้งค่าแผนการเรียน', 'sp.pickMajorFor': 'เลือกสาขาสำหรับปี {y}',
-  'sp.addTerm': 'เพิ่ม{term} พร้อมวิชาบังคับ {n} วิชา', 'sp.addTermEmpty': 'เพิ่ม{term}', 'sp.addReq': 'เพิ่มวิชาบังคับของเทอมนี้ {n} วิชา',
+  'sp.addTerm': 'เพิ่ม{term} พร้อมวิชาบังคับ', 'sp.addTermEmpty': 'เพิ่ม{term}', 'sp.addReq': 'เพิ่มวิชาบังคับของเทอมนี้ {n} วิชา',
   'sp.plusChoice': '+ วิชาให้เลือก {n} วิชา', 'sp.semExists': 'สร้างเทอมนี้ไว้แล้ว แต่ยังไม่มีวิชา', 'sp.seeAll': 'ดูแผนทั้งหมด',
   'sp.allYears': 'ดูแผนทั้ง 4 ปี', 'sp.done': 'เพิ่มแล้ว', 'sp.next': 'ถัดไป', 'sp.later': 'ภายหลัง', 'sp.needMajor': 'เลือกสาขาก่อนเพื่อดูรายวิชา',
   'sp.noPlanShort': 'ยังไม่มีแผนที่ประกาศของเทอมนี้ เพิ่มวิชาเองได้', 'sp.noPlan': 'เทอมนี้ยังไม่มีแผนที่ประกาศ จึงสร้างเทอมว่างไว้ให้ เพิ่มวิชาเองได้เลย',
@@ -6405,7 +6405,7 @@ function StudyPlanPanel(p) {
     .filter(Boolean).join(' · ') : '';
   var cta = !nx ? null : !sp ? { label: t('sp.setup'), go: function () { openModal('studyplan', {}); } }
     : !nextMajor ? { label: t('sp.pickMajorFor', { y: nx.year }), go: function () { openModal('studyplan', { year: nx.year }); } }
-    : { label: nextPlan ? t('sp.addTerm', { term: planTermLabel(nx.year, nx.term), n: nextPlan.items.filter(function (it) { return !it.opt; }).length })
+    : { label: nextPlan ? t('sp.addTerm', { term: planTermLabel(nx.year, nx.term) })
         : t('sp.addTermEmpty', { term: planTermLabel(nx.year, nx.term) }), go: function () { startPlanTerm(state, nx.year, nx.term); } };
   return html`<section className="card pad sp-card" aria-labelledby="sp-h">
     <div className="row between wrap" style=${{ gap: 8 }}>
