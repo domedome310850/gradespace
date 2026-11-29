@@ -19,7 +19,7 @@
     const fail=reason=>({status:'invalid',reason});
     const pending=()=>({status:'pending'});
     if(!summary||!Array.isArray(summary.rows)||!summary.rows.length)return pending();
-    if(summary.issues?.over||summary.issues?.overMax||Math.abs(summary.totalWeight-100)>0.005)return fail('weights');
+    if(summary.issues?.over||summary.issues?.overMax||Math.abs(summary.totalWeight-100)>0.005&&!summary.issues?.weightConfirmed)return fail('weights');
     if(!['none','nearest','floor','ceil'].includes(p.rounding||'none')||!pct(p.bonus??0))return fail('policy');
     const rows=summary.rows.map(r=>{
       let score=r.graded?r.a.score:sim?.[r.id];

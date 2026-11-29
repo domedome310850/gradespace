@@ -1520,7 +1520,7 @@ var Calc = (function () {
     var gradedWeight = sum(gradedRows.map(function (r) { return r.w; }));
     var pendingWeight = sum(pendingRows.map(function (r) { return r.w; }));
     var unassigned = Math.max(0, 100 - totalWeight);
-    var remaining = Math.max(0, 100 - gradedWeight);
+    var remaining = pendingWeight + unassigned;
     var performance = gradedWeight > EPS ? earned / gradedWeight * 100 : null;
     var maxPossible = earned + remaining;
     var maxPlanned = earned + pendingWeight; // ceiling using only assessments that exist
@@ -1555,19 +1555,23 @@ var Calc = (function () {
     });
     var unassignedAssumed = false;
     if (unassigned > W_TOL && performance !== null) { exp += unassigned * performance / 100; unassignedAssumed = true; }
-    var expected = (unknown > 0 || (gradedRows.length === 0 && nPred === 0)) ? null : exp;
+    var expected = (unknown > 0 || (gradedRows.length === 0 && nPred === 0) || (unassigned > W_TOL && performance === null)) ? null : exp;
     // Do not present an impossible >100% estimate unless an explicit bonus item exists.
     if (expected !== null && expected > 100 + W_TOL && !rows.some(function(r){return r.extra;})) expected = null;
     var basis = pendingRows.length === 0 && !unassignedAssumed ? 'complete'
       : (nAssumed === 0 && !unassignedAssumed ? 'predictions' : (nPred === 0 ? 'performance' : 'mixed'));
 
+    var weightKey=JSON.stringify(rows.map(function(r){return [r.id,r.w];}).sort(function(a,b){return String(a[0]).localeCompare(String(b[0]));}));
+    var overWeight=totalWeight > 100 + W_TOL;
+    var weightConfirmed=!!(overWeight && course.advancedPolicy && course.advancedPolicy.weightReview===weightKey);
     var issues = {
-      over: totalWeight > 100 + W_TOL,
+      over: overWeight && !weightConfirmed,
+      weightConfirmed: weightConfirmed,
       under: rows.length > 0 && totalWeight < 100 - W_TOL,
       gradedNoScore: items.filter(function (a) { return a.status === 'graded' && !isNum(a.score); }).length,
       overMax: items.filter(function (a) { return isNum(a.score) && isNum(a.max) && a.score > a.max + EPS && !a.extra; }).length
     };
-    var complete = rows.length > 0 && pendingRows.length === 0 && Math.abs(totalWeight - 100) <= W_TOL;
+    var complete = rows.length > 0 && pendingRows.every(function(r){return r.w<=EPS;}) && (Math.abs(totalWeight - 100) <= W_TOL || weightConfirmed);
 
     return {
       rows: rows, gradedRows: gradedRows, pendingRows: pendingRows,
@@ -1575,7 +1579,7 @@ var Calc = (function () {
       lost: Math.max(0, gradedWeight - earned), unassigned: unassigned, remaining: remaining,
       performance: performance, maxPossible: maxPossible, maxPlanned: maxPlanned,
       expected: expected, basis: basis, nPred: nPred, nAssumed: nAssumed, unassignedAssumed: unassignedAssumed,
-      complete: complete, issues: issues,
+      complete: complete, issues: issues, weightKey: weightKey,
       countGraded: gradedRows.filter(function (r) { return !r.virtual; }).length,
       countPending: pendingRows.filter(function (r) { return !r.virtual; }).length
     };
@@ -1606,6 +1610,7 @@ var Calc = (function () {
       return { kind: 'none', needsGradingRule: true, gradingMethod: gradingMethod, pct: s.complete ? s.earned : s.expected, basis: s.basis };
     }
     var grades = gradesFor(course, state);
+    if (s.issues.over || s.issues.overMax > 0) return {kind:'none',needsReview:true};
     if (typeof GSPlanning !== 'undefined' && GSPlanning.active(course.advancedPolicy)) {
       var result = GSPlanning.evaluate(course.advancedPolicy,state,course,s,grades,null);
       if (result.status==='ok' && s.complete && result.grade) return {kind:'calculated',pct:result.score,label:result.grade.label,meta:outcomeMeta(result.grade.label,course,state)};
@@ -1728,6 +1733,7 @@ var Calc = (function () {
     var weight = sum(exams.map(function (r) { return r.w; }));
     if (weight <= EPS) return null;
     var others = sumry.pendingRows.filter(function (r) { return !isExam(r) && r.w > EPS; });
+    if (sumry.issues.over || sumry.issues.overMax > 0 || sumry.unassigned > W_TOL || others.some(function(r){return r.predContrib===null && r.assumedPct==null;})) return null;
     var assumed = sum(others.map(function (r) {
       if (r.predContrib !== null) return r.predContrib;
       return r.assumedPct !== null && r.assumedPct !== undefined ? r.w * r.assumedPct / 100 : r.w;
@@ -1743,7 +1749,8 @@ var Calc = (function () {
 
   // Highest grade reachable with full marks on all pending work
   function bestReachable(sumry, grades) {
-    return letterFor(sumry.earned + sumry.pendingWeight, grades);
+    if (sumry.issues.over || sumry.issues.overMax > 0) return null;
+    return letterFor(sumry.maxPossible, grades);
   }
 
   /* ---- GPA goal planner ---- */
@@ -4205,6 +4212,8 @@ var C = Calc, fmt = C.fmt, fmtT = C.fmtT, toNum = C.toNum, isNum = C.isNum;
 
 /* ================= i18n ================= */
 
+Object.assign(I18N.en, {"review.flag":"Check score","review.confirmScore":"Confirm extra credit","review.scoreExplain":"Scores above full marks are saved unchanged. Confirm extra credit or edit before estimating grades.","review.weightExplain":"Confirm only if the instructor uses these exact weights as percentage points out of 100, including any bonus.","review.confirmWeights":"Confirm these weights","review.weightsConfirmed":"Confirmed weights are used as percentage points out of 100.","review.undoConfirmation":"Undo confirmation","review.pendingCalculation":"Review the flagged scores or weights in the course summary first.","review.fallback":"Original target is unreachable. Focus on {g} or the next attainable result."});
+Object.assign(I18N.th, {"review.flag":"รอตรวจคะแนน","review.confirmScore":"ยืนยันคะแนนพิเศษ","review.scoreExplain":"คะแนนเกินคะแนนเต็มถูกเก็บตามเดิม กรุณายืนยันคะแนนพิเศษหรือแก้ข้อมูลก่อนคาดการณ์เกรด","review.weightExplain":"ยืนยันเฉพาะเมื่ออาจารย์กำหนดให้น้ำหนักชุดนี้คิดเป็นคะแนนจาก 100 โดยตรง รวมคะแนนพิเศษ","review.confirmWeights":"ยืนยันน้ำหนักชุดนี้","review.weightsConfirmed":"ยืนยันน้ำหนักแล้ว ระบบคิดเป็นคะแนนจาก 100 โดยตรง","review.undoConfirmation":"ยกเลิกการยืนยัน","review.pendingCalculation":"ตรวจสอบคะแนนหรือน้ำหนักที่ถูก Flag ในหน้าสรุปวิชาก่อนคำนวณ","review.fallback":"เป้าเดิมไปไม่ถึงแล้ว เน้น {g} หรือผลลัพธ์ที่ยังทำได้"});
 Object.assign(I18N.en, {"examroom.title":"My exam rooms","examroom.intro":"CBS final exam notice · 23 Nov–2 Dec 2026 · Semester 1/2569","examroom.guest":"Enter your GradeSpace email first to save your student ID.","examroom.student":"Student ID (10 digits)","examroom.save":"Save student ID","examroom.remove":"Remove student ID","examroom.saved":"Student ID saved.","examroom.badId":"Enter exactly 10 digits.","examroom.error":"Exam room service unavailable. Please try again.","examroom.noTerm":"Select semester 1 of academic year 2569 to see this notice.","examroom.noYear":"Set the academic year to 2569 only if that is your actual academic year.","examroom.noCourses":"Add your registered courses and sections first.","examroom.none":"No matching exam rooms in this notice. Check your course codes, sections and student ID; not all courses are covered.","examroom.warning":"Matches are based on the student ID and sections you entered, not a verified enrollment record. Confirm with the official notice. One malformed ID interval was omitted.","examroom.secMissing":"Some courses have no section selected; room matches may be missing.","examroom.loading":"Loading exam rooms…","examroom.room":"Room","examroom.sec":"Sec","examroom.source":"Notice page {p}","examroom.ambiguous":"Multiple room matches; check the notice","examroom.private":"Enter and save your student ID. No email verification is required. This browser remembers the ID for this email; enter it again on another device.","examroom.loginId":"Student ID (10 digits, optional)","examroom.loginHint":"Used to find your exam rooms in the faculty notice. Optional; no email verification.","examroom.loginError":"Could not save the student ID. Try again or leave it blank to continue.","examroom.saving":"Saving…","examroom.edit":"Edit student ID","examroom.linked":"Student ID saved","examroom.addId":"Add student ID for exam rooms","examroom.changeId":"Edit student ID","examroom.personal":"Matched to student ID and exam notice","examroom.general":"Course schedule · room not matched to student ID","examroom.lookupError":"Personal room lookup unavailable; showing course schedules","examroom.noMatch":"Some courses have no personal room match; check your section and the notice","examroom.roomUnknown":"Room to be announced","examroom.timeUnknown":"Time to be announced","examroom.calendarHint":"Select a date to see courses, times and rooms. Confirm with the official notice."});
 Object.assign(I18N.th, {"examroom.title":"ห้องสอบของฉัน","examroom.intro":"ประกาศสอบปลายภาค คณะพาณิชยศาสตร์และการบัญชี · 23 พ.ย.–2 ธ.ค. 2569 · เทอม 1/2569","examroom.guest":"กรอกอีเมล GradeSpace ก่อนเพื่อบันทึกเลขนิสิต","examroom.student":"เลขนิสิต 10 หลัก","examroom.save":"บันทึกเลขนิสิต","examroom.remove":"ลบเลขนิสิต","examroom.saved":"บันทึกเลขนิสิตเรียบร้อยแล้ว","examroom.badId":"กรอกเลขนิสิต 10 หลัก","examroom.error":"เชื่อมต่อระบบห้องสอบไม่สำเร็จ กรุณาลองอีกครั้ง","examroom.noTerm":"เลือกเทอม 1 ปีการศึกษา 2569 เพื่อดูข้อมูลจากประกาศนี้","examroom.noYear":"ระบุปีการศึกษาเป็น 2569 เฉพาะเมื่อเป็นปีการศึกษาจริงของคุณ","examroom.noCourses":"เพิ่มรายวิชาที่ลงทะเบียนและ Section ก่อน","examroom.none":"ไม่พบห้องสอบที่ตรงกับประกาศนี้ โปรดตรวจรหัสวิชา Section และเลขนิสิต ประกาศนี้ไม่ได้ครอบคลุมทุกวิชา","examroom.warning":"ผลจับคู่จากเลขนิสิตและ Section ที่กรอกเอง ไม่ใช่ข้อมูลการลงทะเบียนที่ยืนยันแล้ว โปรดตรวจประกาศทางการอีกครั้ง มีหนึ่งช่วงเลขนิสิตผิดรูปแบบที่ยังไม่ได้นำมาใช้","examroom.secMissing":"บางวิชายังไม่ได้ระบุ Section จึงอาจไม่พบห้องสอบ","examroom.loading":"กำลังโหลดห้องสอบ…","examroom.room":"ห้องสอบ","examroom.sec":"Sec","examroom.source":"ประกาศหน้า {p}","examroom.ambiguous":"พบห้องสอบหลายรายการ โปรดตรวจประกาศ","examroom.private":"กรอกเลขนิสิตและบันทึกได้เลย ไม่ต้องยืนยันอีเมล ระบบจะจำเลขนิสิตของอีเมลนี้บนเบราว์เซอร์นี้ หากเปลี่ยนเครื่องให้กรอกใหม่","examroom.loginId":"เลขนิสิต 10 หลัก (ไม่บังคับ)","examroom.loginHint":"ใช้ค้นหาห้องสอบตามประกาศของคณะ (กรอกหรือเว้นไว้ได้ ไม่ต้องยืนยันอีเมล)","examroom.loginError":"บันทึกเลขนิสิตไม่สำเร็จ ลองอีกครั้ง หรือเว้นช่องเลขนิสิตเพื่อเข้าใช้งานก่อน","examroom.saving":"กำลังบันทึก…","examroom.edit":"แก้ไขเลขนิสิต","examroom.linked":"บันทึกเลขนิสิตแล้ว","examroom.addId":"เพิ่มเลขนิสิตเพื่อดูห้องสอบ","examroom.changeId":"แก้ไขเลขนิสิต","examroom.personal":"ตามประกาศห้องสอบและเลขนิสิต","examroom.general":"กำหนดการรายวิชา · ยังไม่ได้ยืนยันห้องตามเลขนิสิต","examroom.lookupError":"ดึงห้องสอบส่วนตัวไม่สำเร็จ กำลังแสดงกำหนดการรายวิชา","examroom.noMatch":"ไม่พบห้องสอบส่วนตัวสำหรับบางวิชา โปรดตรวจ Section และประกาศ","examroom.roomUnknown":"รอประกาศห้องสอบ","examroom.timeUnknown":"รอประกาศเวลา","examroom.calendarHint":"แตะวันที่เพื่อดูวิชา เวลา และห้องสอบ · โปรดตรวจประกาศทางการ"});
 var LANG = 'th';
@@ -5801,7 +5810,7 @@ function GradingAndGap(p) {
   var grades = C.gradesFor(c, state);
   var target = mode === 'criterion' ? (c.target && grades.find(function (g) { return g.label === c.target; })) :
     (numericGoalFor(c) !== null ? { min: numericGoalFor(c), label: fmtT(numericGoalFor(c)) + '%' } : null);
-  if (hasAdvanced(c)) target=null;
+  if (hasAdvanced(c) || summary.issues.over || summary.issues.overMax > 0) target=null;
   var short = target ? Math.max(0, target.min - summary.earned) : null;
   var average = target ? C.requiredExamAverage(target.min, summary) : null;
   return html`<div className=${'goal-insight' + (p.compact ? ' compact' : '')}>
@@ -7144,27 +7153,30 @@ function StudyPriority(p) {
     var event=p.events.filter(function(e){return e.c.id===c.id&&!e.completed&&e.d>=0;}).sort(function(a,b){return a.d-b.d;})[0];
     var targetGrade=mode==='criterion'?C.gradesFor(c,p.state).find(function(g){return g.label===c.target;}):null;
     var target=targetGrade?targetGrade.min:mode==='criterion'?null:numericGoalFor(c);
+    var invalid=sum.issues.over||sum.issues.overMax>0, fallback=null;
+    if(targetGrade&&!advanced&&!invalid&&target>sum.maxPossible+1e-8){fallback=C.bestReachable(sum,C.gradesFor(c,p.state));if(fallback){targetGrade=fallback;target=fallback.min;}}
     var gap=target==null?null:Math.max(0,target-sum.earned);
-    var invalid=sum.issues.over||sum.issues.overMax>0, impossible=!advanced&&!invalid&&gap!=null&&target>sum.maxPossible+1e-8;
+    var impossible=!advanced&&!invalid&&gap!=null&&target>sum.maxPossible+1e-8;
     var finished=!event&&(finalExamPassed(c,p.state,p.personal)||sum.complete);
     var reached=!advanced&&!invalid&&gap===0;
-    var weight=event?sum.pendingRows.filter(function(r){return r.a.type===event.a.type;}).reduce(function(a,r){return a+r.w;},0):0;
+    var weight=event?sum.pendingRows.filter(function(r){return r.id===event.a.id||((event.a.type==='midterm'||event.a.type==='final')&&r.a.type===event.a.type);}).reduce(function(a,r){return a+r.w;},0):0;
     var pressure=gap==null||advanced||invalid?null:gap/Math.max(1,sum.remaining);
-    var tone=finished?'done':invalid||impossible?'review':reached?'done':event&&(event.d<=1||event.d<=3&&pressure!=null&&pressure>=.5)?'urgent':event&&event.d<=7?'soon':'normal';
-    var score=finished?-100:invalid||impossible?-10:reached?-20:(event?60/(1+event.d):0)+weight/2+(pressure==null?0:30*pressure)+(toNum(c.credits)||0);
+    var tone=finished?'done':invalid||impossible?'review':reached&&!fallback?'done':event&&(event.d<=1||event.d<=3&&pressure!=null&&pressure>=.5)?'urgent':event&&event.d<=7?'soon':'normal';
+    var urgency=(event?60/(1+event.d):0)+weight/2+(toNum(c.credits)||0);
+    var score=finished?-100:reached&&!fallback?-20:urgency+(pressure==null?0:30*pressure);
     var raw=null;
     if(event&&gap!=null&&!advanced&&!invalid&&!impossible&&!reached){
       var avg=C.requiredExamAverage(target,sum), examRows=sum.pendingRows.filter(function(r){return (r.a.type==='midterm'||r.a.type==='final')&&r.w>0&&isNum(r.max)&&r.max>0;});
       if(avg&&avg.pct<=100&&examRows.length===1&&examRows[0].a.type===event.a.type)raw=fmtT(Math.ceil(Math.max(0,avg.pct)/100*examRows[0].max*100-1e-9)/100)+'/'+fmtT(examRows[0].max);
     }
-    return {c:c,event:event,gap:gap,target:target,targetGrade:targetGrade,advanced:advanced,invalid:invalid,impossible:impossible,finished:finished,reached:reached,tone:tone,score:score,raw:raw};
+    return {c:c,event:event,gap:gap,target:target,targetGrade:targetGrade,fallback:fallback,advanced:advanced,invalid:invalid,impossible:impossible,finished:finished,reached:reached,tone:tone,score:score,raw:raw};
   }).sort(function(a,b){return b.score-a.score;});
   var active=rows.filter(function(r){return !r.finished;}), finished=rows.filter(function(r){return r.finished;});
   var visible=expanded?active:active.slice(0,3);
   return html`<section data-testid="study-priority" className="focus-panel"><div className="focus-heading"><div><h2>${t('plan.priority')}</h2><div className="focus-sub">${t('hub.focusHint')}</div></div><${Tip} text=${t('plan.priorityHint')} /></div>
     ${!active.length&&html`<div className="study-empty">${t('plan.noStudy')}</div>`}
     <div className="focus-list">${visible.map(function(r,i){
-      var reason=r.invalid?t('plan.invalid'):r.impossible?t('plan.unreachable'):r.advanced?t('plan.checkRules'):r.reached?t('plan.reached'):r.gap===null?t('plan.noGoal'):r.raw?t('hub.rawNeed',{n:r.raw}):t('plan.gapShort',{n:fmtT(Math.ceil(r.gap*100)/100)});
+      var reason=r.invalid?t('plan.invalid'):r.impossible?t('plan.unreachable'):r.advanced?t('plan.checkRules'):r.fallback?t('review.fallback',{g:r.fallback.label}):r.reached?t('plan.reached'):r.gap===null?t('plan.noGoal'):r.raw?t('hub.rawNeed',{n:r.raw}):t('plan.gapShort',{n:fmtT(Math.ceil(r.gap*100)/100)});
       return html`<a key=${r.c.id} href=${'#course-'+r.c.id} className=${'study-row focus-row '+r.tone+(i===0&&!r.reached&&!r.invalid&&!r.impossible?' featured':'')}><div className="focus-day"><b>${r.event?r.event.d===0?'!':r.event.d:'–'}</b><small>${r.event?t(r.event.d===0?'today':'hub.days'):t('hub.noDateShort')}</small></div><div className="study-copy"><span className="focus-action">${t('plan.tone.'+r.tone)}</span><b>${upcomingCourseTitle(r.c)}</b><span>${reason}</span></div><span className="focus-arrow" aria-hidden="true">›</span></a>`;
     })}</div>
     <div className="focus-footer">${finished.length>0&&html`<span className="focus-complete"><${Icon} n="check" s=${14}/>${t('hub.finished',{n:finished.length})}</span>`}${active.length>3&&html`<button type="button" className="btn ghost sm planning-more" aria-expanded=${expanded} onClick=${function(){setExpanded(!expanded);}}>${t(expanded?'plan.less':'plan.more',{n:active.length})} ›</button>`}</div>
@@ -7591,7 +7603,7 @@ function AdvancedPolicy(p) {
 }
 function GradeSummary(p) {
   var c = p.course, state = p.state, s = p.sum, grades = C.gradesFor(c, state);
-  var criterion = gradingModeFor(c) === 'criterion' && !hasAdvanced(c);
+  var criterion = gradingModeFor(c) === 'criterion' && !hasAdvanced(c) && !s.issues.over && !s.issues.overMax;
   var tg = criterion ? (c.target ? grades.find(function (g) { return g.label === c.target; }) : null) :
     (numericGoalFor(c) !== null ? { min: numericGoalFor(c), label: fmtT(numericGoalFor(c)) + '%' } : null);
   var L = function (v) { if (!criterion) return t('grading.noLetterPredictionShort'); var g = C.letterFor(v, grades); return g ? g.label : '–'; };
@@ -7603,9 +7615,10 @@ function GradeSummary(p) {
        onTargetChange=${criterion ? function (label) { saveCourseTarget(c.id, label); } : null} />
        <div className="goal-bar-hint">${criterion ? t('goal.chooseHere') : t('grading.numericGoalHint')}</div></div>
     ${!criterion && html`<${Banner} kind="info">${t(hasAdvanced(c)?'policy.rawHint':'grading.noLetterPrediction')}<//>`}
-    ${s.issues.over && html`<${Banner} kind="bad">${t('warn.over', { n: fmtT(s.totalWeight) })}<//>`}
+    ${s.issues.over && html`<${Banner} kind="warn"><div>${t('warn.over', { n: fmtT(s.totalWeight) })} ${t('review.weightExplain')}</div><button type="button" className="btn sm" data-testid="confirm-weight-review" onClick=${function(){update(function(d){var x=d.courses.find(function(x){return x.id===c.id;});if(x)x.advancedPolicy=Object.assign({},x.advancedPolicy,{weightReview:s.weightKey});},{undo:true});}}>${t('review.confirmWeights')}</button><//>`}
+    ${s.issues.weightConfirmed && html`<${Banner} kind="info"><div>${t('review.weightsConfirmed')}</div><button type="button" className="btn sm" onClick=${function(){update(function(d){var x=d.courses.find(function(x){return x.id===c.id;});if(x&&x.advancedPolicy)delete x.advancedPolicy.weightReview;},{undo:true});}}>${t('review.undoConfirmation')}</button><//>`}
     ${s.issues.under && html`<${Banner} kind="info">${t('warn.under', { n: fmtT(s.totalWeight), r: fmtT(100 - s.totalWeight) })}<//>`}
-    ${s.issues.overMax > 0 && html`<${Banner} kind="bad">${t('warn.overMax')}<//>`}
+    ${s.issues.overMax > 0 && html`<${Banner} kind="warn">${t('review.scoreExplain')}<//>`}
     ${s.issues.gradedNoScore > 0 && html`<${Banner} kind="warn">${t('warn.noScore', { n: s.issues.gradedNoScore })}<//>`}
     ${info.kind === 'calculated' && html`<${Banner} kind="ok">${t('allGraded', { g: info.label, p: fmt(info.pct) })}${' '}
       <button className="btn sm" style=${{ marginLeft: 4 }} onClick=${function () { openModal('final', { courseId: c.id }); }}>${t('recordGrade')}</button><//>`}
@@ -7641,7 +7654,6 @@ function ScoreInput(p) {
     var pr = parseScoreText(v), n = pr.ok ? pr.s : null, m = pr.ok && pr.m != null && pr.m > 0 ? pr.m : a.max;
     if (n === null) { setErr(t('err.number')); return; }
     if (n < 0) { setErr(t('err.negative')); return; }
-    if (n > m && !a.extra) { setErr(t('err.overMax', { m: fmtT(m) })); return; }
     setErr(null);
     if (n !== a.score || m !== a.max || a.status !== 'graded') { setScore(a, n, m !== a.max ? m : null); setTxt(String(n)); toast(t('scoreSaved')); }
   };
@@ -7653,6 +7665,7 @@ function ScoreInput(p) {
       <span>/ ${fmtT(a.max)}</span>
     </div>
     ${err && html`<div className="error-text" role="alert">${err}</div>`}
+    ${isNum(a.score)&&a.score>a.max&&!a.extra&&html`<div className="small" role="status"><span className="chip warn">${t('review.flag')}</span> <button type="button" className="btn sm" data-testid="confirm-score-review" onClick=${function(){update(function(d){var x=d.assessments.find(function(x){return x.id===a.id;});if(x&&x.score===a.score&&x.max===a.max)x.extra=true;},{undo:true});}}>${t('review.confirmScore')}</button></div>`}
   </div>`;
 }
 function StatusChip(p) {
@@ -7793,10 +7806,11 @@ function GradeSimulator(p) {
   var ws = useState(heaviest ? heaviest.id : null), solveId = ws[0], setSolveId = ws[1];
   var solve = sum.pendingRows.find(function (r) { return r.id === solveId; }) || heaviest;
 
+  if (sum.issues.over || sum.issues.overMax > 0) return html`<section className="card pad"><h2>${t('nav.simulator')}</h2><p className="muted">${t('review.pendingCalculation')}</p></section>`;
   if (!sum.rows.length) return html`<section className="card pad"><h2 style=${{ fontSize: 18 }}>${t('nav.simulator')}</h2><p className="muted">${t('simNoAssess')}</p></section>`;
   if (!sum.pendingRows.length) {
     var advancedResult=advanced?GSPlanning.evaluate(c.advancedPolicy,state,c,sum,grades,null):null;
-    var g0 = criterion ? C.letterFor(sum.earned, grades) : null;
+    var g0 = criterion && sum.complete ? C.letterFor(sum.earned, grades) : null;
     return html`<section className="card pad"><h2 style=${{ fontSize: 18 }}>${t('nav.simulator')}</h2>
       <p className="muted" style=${{ marginBottom: 0 }}>${advancedResult&&advancedResult.status==='ok'?t('policy.adjusted',{p:fmt(advancedResult.score)})+(gradingModeFor(c)==='criterion'&&advancedResult.grade?' · '+advancedResult.grade.label:''):criterion ? t('simAllGraded', { p: fmt(sum.earned), g: g0 ? g0.label : '–' }) : t('grading.allGradedPoints', { p: fmt(sum.earned) })}</p></section>`;
   }
@@ -8010,7 +8024,7 @@ function whatIfCourses(state) {
     if (!grades.length) return null;
     var asc = grades.slice().sort(function (a, b) { return a.points - b.points; });
     var est = C.courseGrade(c, state), sm = C.courseSummary(c, state);
-    var best = gradingModeFor(c) === 'criterion' && sm.rows && sm.rows.length ? C.bestReachable(sm, grades) : null;
+    var best = gradingModeFor(c) === 'criterion' && !hasAdvanced(c) && sm.rows && sm.rows.length ? C.bestReachable(sm, grades) : null;
     var maxIdx = best ? Math.max(0, asc.findIndex(function (g) { return g.label === best.label; })) : asc.length - 1;
     var def = est && est.label && asc.some(function (g) { return g.label === est.label; }) ? est.label : null;
     return { c: c, cr: toNum(c.credits), asc: asc, maxIdx: maxIdx, def: def };
@@ -8690,7 +8704,6 @@ function AssessModal(p) {
     var e = {};
     if (!isNum(f.max) || f.max <= 0) e.max = t('err.maxPos');
     if (isNum(f.score) && f.score < 0) e.score = t('err.negative');
-    if (isNum(f.score) && isNum(f.max) && f.score > f.max && !f.extra) e.score = t('err.overMax', { m: fmtT(f.max) });
     if (f.status === 'graded' && !isNum(f.score)) e.score = t('err.gradedNeedsScore');
     if (!autoW && (!isNum(f.weight))) e.weight = t('err.required');
     if (!autoW && isNum(f.weight) && (f.weight < 0 || f.weight > 100)) e.weight = t('err.weightRange');
@@ -8826,7 +8839,7 @@ function PasteScoresModal(p) {
   targets.forEach(function (v) { if (v.indexOf('__') !== 0) dupe[v] = (dupe[v] || 0) + 1; });
   var hasDupe = Object.keys(dupe).some(function (k) { return dupe[k] > 1; });
   var badRows=rows.map(function(r,i){var a=existing.find(function(x){return x.id===targets[i];});return r.score!=null&&(r.score<0||r.score>r.max&&!(a&&a.extra));});
-  var hasBad=badRows.some(function(b,i){return b&&targets[i]!=='__skip';});
+  var hasBad=rows.some(function(r,i){return r.score!=null&&r.score<0&&targets[i]!=='__skip';});
   var apply = function () {
     var n = 0;
     update(function (d) {
@@ -8899,7 +8912,6 @@ function QuickScoreModal(p) {
     if (!isNum(m) || m <= 0) { setErr(t('err.maxPos')); return; }
     if (sc.trim() === '' || n === null) { setErr(t('err.number')); return; }
     if (n < 0) { setErr(t('err.negative')); return; }
-    if (n > m && !a.extra) { setErr(t('err.overMax', { m: fmtT(m) })); return; }
     update(function (d) { var x = d.assessments.find(function (y) { return y.id === a.id; }); x.max = m; x.score = n; x.status = 'graded'; });
     var course = S.state.courses.find(function (c) { return c.id === cid; });
     var s2 = C.courseSummary(course, S.state);

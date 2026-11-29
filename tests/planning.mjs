@@ -75,6 +75,25 @@ function run(read,URLCtor=URL) {
   check('manual exam completion does not need score',E.examCompleted({id:'c',examCompleted:{fin:true}},{assessments:[]},'fin',null));
   check('completion is per exam',!E.examCompleted({id:'c',examCompleted:{fin:true}},{assessments:[]},'mid',null));
   check('graded final detected',E.examCompleted({id:'c'},{assessments:[{courseId:'c',type:'final',status:'graded'}]},'fin',null));
+
+  const reviewGrades=[{label:'A',min:80,points:4},{label:'B',min:70,points:3},{label:'F',min:0,points:0,earns:false}];
+  const rc={id:'r',credits:3,scaleId:'rs',gradingMode:'criterion'};
+  const ar=(id,w,score,max=100,extra=false,type='midterm')=>({id,courseId:'r',type,weight:w,score,max,extra,status:score===null?'pending':'graded'});
+  const rs=assessments=>({assessments,categories:[],scales:[{id:'rs',grades:reviewGrades}],settings:{defaultScaleId:'rs'},outcomes:[]});
+  let rd=rs([ar('m',40,45,40),ar('f',60,30,60)]);
+  check('over-max saved unchanged and flagged',C.courseGrade(rc,rd).needsReview&&rd.assessments[0].score===45);
+  rd.assessments[0].extra=true;
+  check('confirmed extra credit calculated',C.courseGrade(rc,rd).pct===75);
+  rd=rs([ar('m',60,60),ar('f',50,60)]);
+  const rcConfirmed={...rc,advancedPolicy:{weightReview:C.courseSummary(rc,rd).weightKey}};
+  check('overweight requires confirmation',C.courseGrade(rc,rd).needsReview);
+  check('confirmed weights use exact percentage points',C.courseGrade(rcConfirmed,rd).pct===66);
+  rd.assessments[0].weight=61;
+  check('changed layout invalidates confirmation',C.courseGrade(rcConfirmed,rd).needsReview);
+  rd=rs([ar('m',40,30,40)]);
+  check('partial syllabus ceiling',C.bestReachable(C.courseSummary(rc,rd),reviewGrades).label==='A');
+  rd=rs([ar('m',40,null,100,false,'assignment'),ar('f',60,null,60,false,'final')]);
+  check('unknown homework is not assumed full',C.requiredExamAverage(80,C.courseSummary(rc,rd))===null);
   console.log('Planning checks passed: '+passed);
 }
 run(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'));

@@ -1,3 +1,8 @@
+## 2026-11-29 — ChatGPT — post-enrollment grade review
+
+- Owner scope: post-registration grade tracking; defer class timetables and exam dates. Preserve raw over-max marks, flag before estimates, allow user-confirmed extra credit; exact-layout overweight confirmation; fix partial syllabus ceiling and unknown-work exam estimates; retain priority for unreachable original targets. No production changes.
+- Files: `public/index.html`, `public/planning-core.js`, `tests/planning.mjs`, `AGENTS.md`. Isolated pure JS tests run; browser CI pending. Remaining: section/group, catalog and syllabus completeness, import review and GPA policy consistency.
+
 ## 2026-11-29 — ChatGPT: preserve campus during new-account signup
 
 - `public/index.html`: pass selected campus explicitly into email and OTP login, retain pending campus while account load retries, and honor the chosen campus for new accounts without importing guest records from a different campus. Existing account campus and archived records remain protected.
