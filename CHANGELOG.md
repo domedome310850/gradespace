@@ -1,3 +1,27 @@
+## 2026-11-29 — ChatGPT: palette grid and unique random course colors
+
+- Course color picker now has 63 square presets, a draggable saturation/brightness field, hue strip, HEX input and solid/gradient preview. Random action excludes current color and all endpoints in other saved courses; preserves solid/gradient mode. No campus color restriction. Existing solid and gradient storage unchanged. Smoke assertions added; browser CI pending. Cache v29.
+
+## 2026-11-29 — ChatGPT: compact TU recommendations and custom course gradients
+
+- Compact TU suggestion rows with three visible by default, expandable rules and full limitations; collapse missing list by default. No eligibility changes. Make bulk course picker shortcut visibly clickable. Replace OS color picker with in-app solid/gradient HSL controls and preview, arbitrary endpoints independent of campus; retain existing solid colors and use first endpoint for calendar color tokens. Course card accent supports gradients. Cache v28. Browser/device verification pending.
+
+## 2026-11-29 — ChatGPT: clearer major selection affordance
+
+- `public/index.html`: replace passive major-count label on multi-major programme tiles with localized Choose major action and chevron; make major choices consistent two-column touch targets, with selected state and keyboard focus. Course selection behavior unchanged. `public/sw.js`: cache v27. Browser CI pending.
+
+## 2026-11-29 — ChatGPT: shorter study plan buttons
+
+- `public/index.html`: remove required-course count from add-term CTA in both languages; shorten Thai GenEd button to เลือก GenEd. Keep course counts in the picker and underlying behavior unchanged. `public/sw.js`: cache v26. Browser CI pending.
+
+## 2026-11-29 — ChatGPT: stable modal sizes and tap course rows
+
+- `public/index.html`: fixed responsive shell height for study-plan setup, course plan picker, and both AI import tabs; internal scroll, anchored title/footer, stable major-chip widths. CU plan course row toggles selection when tapped outside controls; native label and checkbox retained; Sec controls isolated. TU already uses a full-row label. `tests/smoke.mjs`: modal geometry and row selection assertions. `public/sw.js`: cache v25. Browser CI/device check pending.
+
+## 2026-11-29 — ChatGPT: interactive first-run guide and Profile
+
+- `public/index.html`: bilingual five-step, click-through spotlight guide for empty new accounts, existing CU/TU plan picker, and existing AI review flow. Skip/replay via Profile, Help and command menu; browser-local completion; no student-data or backend changes. Profile replaces You/ฉัน. Suppresses overlapping first-course AI tip while guide is active. `public/sw.js`: cache v24. Browser smoke and visual verification pending (local GitHub DNS unavailable).
+
 ## 2026-11-26 — ChatGPT: course-local grade recording reminder
 
 - `public/index.html`: remove the dashboard-wide completed-course banner. Show a bilingual completed-score reminder and direct official-grade action within each calculated course card, in both course grids. Existing official-grade dialog and calculation unchanged. Browser CI pending.
