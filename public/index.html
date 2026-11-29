@@ -1556,14 +1556,14 @@ var Calc = (function () {
     var unassignedAssumed = false;
     if (unassigned > W_TOL && performance !== null) { exp += unassigned * performance / 100; unassignedAssumed = true; }
     var expected = (unknown > 0 || (gradedRows.length === 0 && nPred === 0) || (unassigned > W_TOL && performance === null)) ? null : exp;
-    // Do not present an impossible >100% estimate unless an explicit bonus item exists.
-    if (expected !== null && expected > 100 + W_TOL && !rows.some(function(r){return r.extra;})) expected = null;
-    var basis = pendingRows.length === 0 && !unassignedAssumed ? 'complete'
-      : (nAssumed === 0 && !unassignedAssumed ? 'predictions' : (nPred === 0 ? 'performance' : 'mixed'));
-
     var weightKey=JSON.stringify(rows.map(function(r){return [r.id,r.w];}).sort(function(a,b){return String(a[0]).localeCompare(String(b[0]));}));
     var overWeight=totalWeight > 100 + W_TOL;
     var weightConfirmed=!!(overWeight && course.advancedPolicy && course.advancedPolicy.weightReview===weightKey);
+    // A confirmed weight layout or explicit bonus may legitimately exceed 100.
+    if (expected !== null && expected > 100 + W_TOL && !weightConfirmed && !rows.some(function(r){return r.extra;})) expected = null;
+    var basis = pendingRows.length === 0 && !unassignedAssumed ? 'complete'
+      : (nAssumed === 0 && !unassignedAssumed ? 'predictions' : (nPred === 0 ? 'performance' : 'mixed'));
+
     var issues = {
       over: overWeight && !weightConfirmed,
       weightConfirmed: weightConfirmed,
@@ -2124,13 +2124,18 @@ function splitCourseSection(name) {
   var m = raw.match(/\s*[\[(]\s*(?:sec(?:tion)?\.?|ตอนเรียน)\s*[:#-]?\s*0*(\d+)\s*[\])]\s*$/i);
   return { name: m ? raw.slice(0, m.index).trim() : raw, sec: m ? String(parseInt(m[1], 10)) : '' };
 }
-function sectionOf(c) {
+function sectionKey(raw) {
+  var s=String(raw||'').trim();
+  return /^\d+(?:\/\d+)?$/.test(s)?s.split('/').map(function(n){return String(parseInt(n,10));}).join('/'):'';
+}
+function sectionOf(c,state) {
   if (!c) return '';
   var codeMatch = String(c.code || '').match(/\.(\d+)$/);
   var explicit = c.section != null && c.section !== '' ? String(c.section) : '';
   var saved = splitCourseSection(c.name).sec;
   var raw = explicit || (codeMatch && codeMatch[1]) || saved || '';
-  return /^\d+$/.test(raw) ? String(parseInt(raw, 10)) : '';
+  if (/^\d+\/\d+$/.test(raw) || state&&state.settings&&state.settings.institution==='tu'&&/^\d+$/.test(raw)) return raw;
+  return sectionKey(raw);
 }
 var Scan = (function () {
   'use strict';
@@ -2201,12 +2206,14 @@ var Scan = (function () {
     var inSem = state.courses.filter(function (c) { return c.semesterId === semesterId; });
     var bc = baseCode(sc.code);
     var fromCode = String(sc.code || '').match(/\.(\d+)$/);
-    var section = String(sc.section || (loose && fromCode ? fromCode[1] : '') || '').replace(/^0+(?=\d)/,'');
-    var matching = function(c) { return String(sectionOf(c) || '') === section; };
+    var section = sectionKey(sc.section || (loose && fromCode ? fromCode[1] : '') || '');
+    var matching = function(c) { return sectionKey(sectionOf(c,state)) === section; };
     var byKey = bc ? inSem.filter(function(c) { return baseCode(c.code) === bc; })
       : inSem.filter(function(c) { return sc.name && norm(c.name) === norm(sc.name); });
     var exact = byKey.find(matching);
     if (exact || !loose) return exact || null;
+    // An explicit TU Sec/Group is an enrollment identity, never overwrite another group.
+    if (state.settings&&state.settings.institution==='tu'&&section&&byKey.some(function(c){return !!sectionOf(c,state);})) return null;
     if (byKey.length === 1) return byKey[0];
     return byKey.find(function(c) { return !sectionOf(c); }) || null;
   }
@@ -2258,8 +2265,8 @@ var Scan = (function () {
       var groups = Array.isArray(sc.groups) ? sc.groups : [];
       var course = findCourse(state, semesterId, sc, loose);
       var gr = gradingFor(state, sc.grading);
-      var incomingSection=String(sc.section||String(sc.code||'').match(/\.(\d+)$/)?.[1]||'').replace(/^0+(?=\d)/,'');
-      var currentSection=course?String(sectionOf(course)||'').replace(/^0+(?=\d)/,''):'';
+      var incomingSection=sectionKey(sc.section||String(sc.code||'').match(/\.(\d+)$/)?.[1]||'');
+      var currentSection=course?sectionKey(sectionOf(course,state)):'';
       var sectionCompatible=!incomingSection||!currentSection||incomingSection===currentSection;
       if (!course) {
         course = { id: Store.uid('c-'), semesterId: semesterId, name: niceName(sc.name || sc.code || 'Course'), code: sc.code || '',
@@ -4212,6 +4219,8 @@ var C = Calc, fmt = C.fmt, fmtT = C.fmtT, toNum = C.toNum, isNum = C.isNum;
 
 /* ================= i18n ================= */
 
+Object.assign(I18N.en, {'review.tuSec':'Section / Group (optional)','review.tuSecError':'Enter a section such as 0100 or section/group such as 2300/02'});
+Object.assign(I18N.th, {'review.tuSec':'ตอนเรียน / กลุ่ม (ไม่บังคับ)','review.tuSecError':'ระบุ Sec เช่น 0100 หรือ Sec/Group เช่น 2300/02'});
 Object.assign(I18N.en, {"review.flag":"Check score","review.confirmScore":"Confirm extra credit","review.scoreExplain":"Scores above full marks are saved unchanged. Confirm extra credit or edit before estimating grades.","review.weightExplain":"Confirm only if the instructor uses these exact weights as percentage points out of 100, including any bonus.","review.confirmWeights":"Confirm these weights","review.weightsConfirmed":"Confirmed weights are used as percentage points out of 100.","review.undoConfirmation":"Undo confirmation","review.pendingCalculation":"Review the flagged scores or weights in the course summary first.","review.fallback":"Original target is unreachable. Focus on {g} or the next attainable result."});
 Object.assign(I18N.th, {"review.flag":"รอตรวจคะแนน","review.confirmScore":"ยืนยันคะแนนพิเศษ","review.scoreExplain":"คะแนนเกินคะแนนเต็มถูกเก็บตามเดิม กรุณายืนยันคะแนนพิเศษหรือแก้ข้อมูลก่อนคาดการณ์เกรด","review.weightExplain":"ยืนยันเฉพาะเมื่ออาจารย์กำหนดให้น้ำหนักชุดนี้คิดเป็นคะแนนจาก 100 โดยตรง รวมคะแนนพิเศษ","review.confirmWeights":"ยืนยันน้ำหนักชุดนี้","review.weightsConfirmed":"ยืนยันน้ำหนักแล้ว ระบบคิดเป็นคะแนนจาก 100 โดยตรง","review.undoConfirmation":"ยกเลิกการยืนยัน","review.pendingCalculation":"ตรวจสอบคะแนนหรือน้ำหนักที่ถูก Flag ในหน้าสรุปวิชาก่อนคำนวณ","review.fallback":"เป้าเดิมไปไม่ถึงแล้ว เน้น {g} หรือผลลัพธ์ที่ยังทำได้"});
 Object.assign(I18N.en, {"examroom.title":"My exam rooms","examroom.intro":"CBS final exam notice · 23 Nov–2 Dec 2026 · Semester 1/2569","examroom.guest":"Enter your GradeSpace email first to save your student ID.","examroom.student":"Student ID (10 digits)","examroom.save":"Save student ID","examroom.remove":"Remove student ID","examroom.saved":"Student ID saved.","examroom.badId":"Enter exactly 10 digits.","examroom.error":"Exam room service unavailable. Please try again.","examroom.noTerm":"Select semester 1 of academic year 2569 to see this notice.","examroom.noYear":"Set the academic year to 2569 only if that is your actual academic year.","examroom.noCourses":"Add your registered courses and sections first.","examroom.none":"No matching exam rooms in this notice. Check your course codes, sections and student ID; not all courses are covered.","examroom.warning":"Matches are based on the student ID and sections you entered, not a verified enrollment record. Confirm with the official notice. One malformed ID interval was omitted.","examroom.secMissing":"Some courses have no section selected; room matches may be missing.","examroom.loading":"Loading exam rooms…","examroom.room":"Room","examroom.sec":"Sec","examroom.source":"Notice page {p}","examroom.ambiguous":"Multiple room matches; check the notice","examroom.private":"Enter and save your student ID. No email verification is required. This browser remembers the ID for this email; enter it again on another device.","examroom.loginId":"Student ID (10 digits, optional)","examroom.loginHint":"Used to find your exam rooms in the faculty notice. Optional; no email verification.","examroom.loginError":"Could not save the student ID. Try again or leave it blank to continue.","examroom.saving":"Saving…","examroom.edit":"Edit student ID","examroom.linked":"Student ID saved","examroom.addId":"Add student ID for exam rooms","examroom.changeId":"Edit student ID","examroom.personal":"Matched to student ID and exam notice","examroom.general":"Course schedule · room not matched to student ID","examroom.lookupError":"Personal room lookup unavailable; showing course schedules","examroom.noMatch":"Some courses have no personal room match; check your section and the notice","examroom.roomUnknown":"Room to be announced","examroom.timeUnknown":"Time to be announced","examroom.calendarHint":"Select a date to see courses, times and rooms. Confirm with the official notice."});
@@ -5036,7 +5045,7 @@ function aName(a) { return (a && a.name) || t('type.' + (a ? a.type : 'custom'))
 // Do not rewrite stored course names, course codes or the user's actual enrollment.
 function titleWithSection(name, c) {
   var parts = splitCourseSection(name);
-  var sec = sectionOf(c) || parts.sec;
+  var sec = sectionOf(c,S&&S.state) || parts.sec;
   return (niceName(parts.name) || String(c && c.code || '') || t('course')) + (sec ? ' [Sec ' + sec + ']' : '');
 }
 // Use one English catalog title everywhere, independently of interface language.
@@ -8019,15 +8028,17 @@ function SimulatorPage(p) {
    Pure what-if: picks live only in this card and are never saved. Confirmed grades stay fixed. */
 function whatIfCourses(state) {
   var cur = curSemester(state); if (!cur) return [];
-  return state.courses.filter(function (c) { return c.semesterId === cur.id && !c.finalGrade && (toNum(c.credits) || 0) > 0; }).map(function (c) {
+  var plan=semesterPlanning(state,cur);
+  return plan.courses.map(function (c) {
     var grades = C.sortedGrades(C.gradesFor(c, state)).filter(function (g) { return isNum(g.points) && g.gpa !== false; });
     if (!grades.length) return null;
     var asc = grades.slice().sort(function (a, b) { return a.points - b.points; });
     var est = C.courseGrade(c, state), sm = C.courseSummary(c, state);
-    var best = gradingModeFor(c) === 'criterion' && !hasAdvanced(c) && sm.rows && sm.rows.length ? C.bestReachable(sm, grades) : null;
-    var maxIdx = best ? Math.max(0, asc.findIndex(function (g) { return g.label === best.label; })) : asc.length - 1;
-    var def = est && est.label && asc.some(function (g) { return g.label === est.label; }) ? est.label : null;
-    return { c: c, cr: toNum(c.credits), asc: asc, maxIdx: maxIdx, def: def };
+    var valid=plan.options[plan.courses.indexOf(c)]||[], indexes=asc.map(function(g,i){return valid.some(function(v){return v.label===g.label;})?i:-1;}).filter(function(i){return i>=0;});
+    if(!indexes.length)return null;
+    var minIdx=indexes[0],maxIdx=indexes[indexes.length-1];
+    var def = est && est.label && asc.some(function (g,i) { return g.label === est.label&&i>=minIdx&&i<=maxIdx; }) ? est.label : null;
+    return { c: c, cr: toNum(c.credits), asc: asc, minIdx:minIdx, maxIdx: maxIdx, def: def };
   }).filter(Boolean);
 }
 function whatIfStats(state, rows, picks) {
@@ -8047,7 +8058,7 @@ function whatIfSolve(state, rows, target, scope, current) {
   var sumOf = function (idx) { return rows.reduce(function (s, r, i) { return s + r.asc[idx[i]].points * r.cr; }, 0); };
   var top = rows.map(function (r) { return r.maxIdx; }), bestGpa = (base.qp + sumOf(top)) / tot;
   if (sumOf(top) < need) return { status: 'impossible', best: bestGpa };
-  if (sumOf(rows.map(function () { return 0; })) >= need) return { status: 'secured', worst: (base.qp + sumOf(rows.map(function () { return 0; }))) / tot };
+  if (sumOf(rows.map(function (r) { return r.minIdx||0; })) >= need) return { status: 'secured', worst: (base.qp + sumOf(rows.map(function (r) { return r.minIdx||0; }))) / tot };
   var raise = function (start) { var idx = start.slice(), guard = 0;
     while (sumOf(idx) < need && guard++ < 400) {
       var pick = -1; rows.forEach(function (r, i) { if (idx[i] < r.maxIdx && (pick < 0 || r.cr > rows[pick].cr || (r.cr === rows[pick].cr && idx[i] < idx[pick]))) pick = i; });
@@ -8057,13 +8068,13 @@ function whatIfSolve(state, rows, target, scope, current) {
   var add = function (key, idx) { var k = idx.join(','); if (seen[k] || sumOf(idx) < need) return; seen[k] = 1; out.push({ key: key, picks: rows.reduce(function (m, r, i) { m[r.c.id] = r.asc[idx[i]].label; return m; }, {}), gpa: (base.qp + sumOf(idx)) / tot }); };
   // 1) the same letter everywhere (capped by what each course can still reach)
   var labels = rows[0].asc.map(function (g) { return g.label; });
-  for (var L = 0; L < labels.length; L++) { var u = rows.map(function (r) { var j = r.asc.findIndex(function (g) { return g.label === labels[L]; }); return Math.min(j < 0 ? 0 : j, r.maxIdx); }); if (sumOf(u) >= need) { add('even', u); break; } }
+  for (var L = 0; L < labels.length; L++) { var u = rows.map(function (r) { var j = r.asc.findIndex(function (g) { return g.label === labels[L]; }); return Math.max(r.minIdx||0,Math.min(j < 0 ? 0 : j, r.maxIdx)); }); if (sumOf(u) >= need) { add('even', u); break; } }
   // 2) fewest changes from what you have now
-  add('near', raise(rows.map(function (r) { var j = r.asc.findIndex(function (g) { return g.label === current[r.c.id]; }); return j < 0 ? 0 : Math.min(j, r.maxIdx); })));
+  add('near', raise(rows.map(function (r) { var j = r.asc.findIndex(function (g) { return g.label === current[r.c.id]; }); return Math.max(r.minIdx||0,j < 0 ? 0 : Math.min(j, r.maxIdx)); })));
   // 3) push the heavy-credit courses, let light ones go
-  add('heavy', raise(rows.map(function () { return 0; })));
+  add('heavy', raise(rows.map(function (r) { return r.minIdx||0; })));
   // 4) go all-in on some courses (highest credits first) and let the rest drop
-  var f = rows.map(function () { return 0; }), order = rows.map(function (r, i) { return i; }).sort(function (a, b) { return rows[b].cr - rows[a].cr; });
+  var f = rows.map(function (r) { return r.minIdx||0; }), order = rows.map(function (r, i) { return i; }).sort(function (a, b) { return rows[b].cr - rows[a].cr; });
   order.forEach(function (i) { while (sumOf(f) < need && f[i] < rows[i].maxIdx) f[i]++; });
   add('focus', f);
   return { status: 'ok', sets: out };
@@ -8079,7 +8090,7 @@ function WhatIfCard(p) {
   var rs = useState(null), res = rs[0], setRes = rs[1];
   if (!cur || !rows.length) return null;
   var w = whatIfStats(state, rows, picks);
-  var tNum = toNum(target), tOk = tNum != null && tNum > 0 && tNum <= 4.5;
+  var tNum = toNum(target), tOk = tNum != null && tNum > 0 && tNum <= 4;
   var short = function (c) { var n = courseDisplayTitle(c); return n.length > 22 ? (String(c.code || '').split('.')[0] || n.slice(0, 20) + '…') : n; };
   return html`<section className="card pad stack whatif" data-testid="whatif" aria-labelledby="wi-h">
     <div><h2 id="wi-h" style=${{ fontSize: 18 }}>${t('wi.title')}</h2><div className="small muted">${t('wi.sub', { s: semFull(state, cur) })}</div></div>
@@ -8091,7 +8102,7 @@ function WhatIfCard(p) {
       return html`<label key=${r.c.id} className="whatif-row"><span className="grow">${courseDisplayTitle(r.c)}<span className="tiny muted"> · ${t('nCredits', { n: fmtT(r.cr) })}</span></span>
         <select className="select" value=${picks[r.c.id] || ''} aria-label=${courseDisplayTitle(r.c)} onChange=${function (e) { var v = e.target.value, n = Object.assign({}, picks); n[r.c.id] = v; setPicks(n); }}>
           <option value="">${t('wi.none')}</option>
-          ${r.asc.slice().reverse().map(function (g) { var i = r.asc.indexOf(g); return html`<option key=${g.label} value=${g.label}>${g.label}${i > r.maxIdx ? ' ' + t('wi.outOfReach') : ''}</option>`; })}
+          ${r.asc.slice().reverse().map(function (g) { var i = r.asc.indexOf(g); return html`<option key=${g.label} value=${g.label}>${g.label}${(i > r.maxIdx || i < r.minIdx) ? ' ' + t('wi.outOfReach') : ''}</option>`; })}
         </select></label>`; })}</div>
     <div className="row wrap" style=${{ gap: 6 }}><button className="btn sm ghost" onClick=${function () { setPicks(defaults); }}>${t('wi.reset')}</button></div>
     <div className="whatif-goal">
@@ -8465,7 +8476,7 @@ function CourseModal(p) {
   var initSem = c ? c.semesterId : (o.semesterId || (cur && cur.id) || '');
   var initYear = initSem ? (state.semesters.find(function (s) { return s.id === initSem; }) || {}).yearId : (state.years[0] && state.years[0].id);
   var blank = function () { return { name: '', code: '', section: '', credits: 3, instructor: '', target: '', targetPct: null, color: nextCourseColor(state.courses), finalGrade: '', hasFinal: false, kind: 'required', gradingMode: 'unknown', normMethod: 'unknown', normMean: null, normStdDev: null, gradingNotes: '', gradingSource: '' }; };
-  var fs = useState(c ? { name: c.name, code: c.code || '', section: sectionOf(c), credits: c.credits, instructor: c.instructor || '', target: c.target || '', targetPct: c.targetPct == null ? null : c.targetPct, color: c.color || 'indigo',
+  var fs = useState(c ? { name: c.name, code: c.code || '', section: sectionOf(c,state), credits: c.credits, instructor: c.instructor || '', target: c.target || '', targetPct: c.targetPct == null ? null : c.targetPct, color: c.color || 'indigo',
     finalGrade: c.finalGrade || '', hasFinal: !!c.finalGrade, kind: kindOf(c), gradingMode: gradingModeFor(c),
     normMethod: c.normMethod || 'unknown', normMean: c.normMean == null ? null : c.normMean, normStdDev: c.normStdDev == null ? null : c.normStdDev,
     gradingNotes: c.gradingNotes || '', gradingSource: c.gradingSource || '' } : blank()), f = fs[0], setF = fs[1];
@@ -8504,12 +8515,12 @@ function CourseModal(p) {
     var e = {};
     if (!f.name.trim()) e.name = t('err.required');
     if (!colorKey(f.color) || state.courses.some(function(x){return (!c || x.id!==c.id) && colorKey(x.color)===colorKey(f.color);})) e.color=t('color.duplicate');
-    if (f.section && !/^\d{1,4}$/.test(String(f.section).trim())) e.section = LANG === 'th' ? 'ใส่เลข Sec เช่น 4' : 'Enter a numeric Sec, e.g. 4';
+    if (f.section && !(isCU(state)?/^\d{1,4}$/:/^\d{1,4}(?:\/\d{1,3})?$/).test(String(f.section).trim())) e.section = isCU(state)?(LANG === 'th' ? 'ใส่เลข Sec เช่น 4' : 'Enter a numeric Sec, e.g. 4'):t('review.tuSecError');
     var cr = toNum(f.credits);
     if (cr === null) e.credits = t('err.required'); else if (cr < 0) e.credits = t('err.negative');
     if (f.hasFinal && !f.finalGrade) e.finalGrade = t('err.pickGrade');
     if (f.targetPct !== null && f.targetPct !== '' && (!isNum(toNum(f.targetPct)) || toNum(f.targetPct) < 0 || toNum(f.targetPct) > 100)) e.targetPct = t('grading.numericGoalError');
-    if (c && sectionOf(c) !== (f.section ? String(parseInt(f.section, 10)) : '') && state.assessments.some(function(a){return a.courseId===c.id;})) {
+    if (c && sectionKey(sectionOf(c,state)) !== sectionKey(f.section) && state.assessments.some(function(a){return a.courseId===c.id;})) {
       e.section = LANG === 'th' ? 'วิชานี้มีรายการคะแนนแล้ว ถ้าต้องการเปลี่ยน Sec ให้เพิ่มวิชาใหม่แยกเพื่อป้องกันคะแนนและเกณฑ์เดิมปะปนกัน' : 'This course already has assessments. Add a separate course for the new Sec so scores and rules never mix.';
     }
     if (Object.keys(e).length) { setErrs(e); return; }
@@ -8521,12 +8532,12 @@ function CourseModal(p) {
         yid = Store.uid('y-'); d.years.push({ id: yid, level: lvl, name: ny.name.trim(), academic: ny.academic.trim() });
       }
       if (sid === '__new') { sid = Store.uid('s-'); d.semesters.push({ id: sid, yearId: yid, kind: nsKind, name: '' }); }
-      var data = { name: f.name.trim(), code: f.code.trim(), section: f.section ? String(parseInt(f.section, 10)) : ((String(f.code||'').match(/\.(\d+)$/)||[])[1]||''), credits: cr, instructor: f.instructor.trim(), target: f.target || null,
+      var data = { name: f.name.trim(), code: f.code.trim(), section: f.section ? (isCU(state)?sectionKey(f.section):String(f.section).trim()) : ((String(f.code||'').match(/\.(\d+)$/)||[])[1]||''), credits: cr, instructor: f.instructor.trim(), target: f.target || null,
         targetPct: toNum(f.targetPct) !== null && toNum(f.targetPct) >= 0 && toNum(f.targetPct) <= 100 ? toNum(f.targetPct) : (f.gradingMode === 'norm' ? 60 : null), color: f.color,
         scaleId: scaleId, customGrades: cg, finalGrade: f.hasFinal ? f.finalGrade : null, semesterId: sid, kind: f.kind || 'required', gradingMode: scaleId === 'scale-su' ? 'criterion' : (f.gradingMode || 'unknown'),
         normMethod: f.normMethod || 'unknown', normMean: toNum(f.normMean), normStdDev: toNum(f.normStdDev),
         gradingNotes: String(f.gradingNotes || '').trim(), gradingSource: String(f.gradingSource || '').trim() };
-      var sectionChanged = !!c && sectionOf(c) !== data.section;
+      var sectionChanged = !!c && sectionKey(sectionOf(c,state)) !== sectionKey(data.section);
       if (sectionChanged) { data.examCompleted = {}; data.normFloors = {}; data.classSnapshot = {}; data.advancedPolicy = {}; data.gradingEvidence = ''; data.gradingMode = 'unknown'; data.customGrades = null; data.scaleId = d.settings.defaultScaleId; data.gradingSource = ''; data.exams = null; }
       if ((!c && data.code) || sectionChanged) {
         var verifiedRule = SharedCatalog.verifiedPolicyTemplate(data, d);
@@ -8591,7 +8602,7 @@ function CourseModal(p) {
       <${Field} label=${t('courseName')} req=${true} id="c-name" error=${errs.name}><input id="c-name" className=${'input' + (errs.name ? ' err' : '')} autoFocus=${!!c} value=${f.name} placeholder=${t('courseNamePh')} onChange=${function (e) { set('name', e.target.value); }} /><//>
       <${Field} label=${t('courseCode')} id="c-code" hint=${t('optional')}><input id="c-code" className="input" value=${f.code} placeholder="MATH101" onChange=${function (e) { set('code', e.target.value); }} /><//>
     </div>
-    <${Field} label=${LANG === 'th' ? 'เลือก Sec / ตอนเรียน' : 'Choose section (Sec)'} id="c-section" error=${errs.section}
+    <${Field} label=${isCU(state)?(LANG === 'th' ? 'เลือก Sec / ตอนเรียน' : 'Choose section (Sec)'):t('review.tuSec')} id="c-section" error=${errs.section}
       hint=${LANG === 'th' ? 'เกณฑ์ตัดเกรดและวันสอบอาจต่างกันในแต่ละ Sec หากไม่พบ Sec ของคุณ เลือกระบุเองได้' : 'Grading and exams may differ across sections. Choose your own Sec, or enter it manually.'}>
       <div className="row wrap" style=${{gap:8, alignItems:'center'}}>
         ${availableSecs.length > 0 && html`<select id="c-section" aria-label=${LANG === 'th' ? 'เลือก Sec จากฐานกลาง' : 'Choose a verified section'} className="select" style=${{maxWidth:210}}
@@ -8601,7 +8612,7 @@ function CourseModal(p) {
           ${availableSecs.map(function(n){return html`<option key=${n} value=${n}>[Sec ${n}]</option>`;})}
           <option value="__other">${LANG === 'th' ? 'Sec อื่น / ระบุเอง' : 'Other section / type number'}</option>
         </select>`}
-        ${(!availableSecs.length || sectionOther || (f.section && !availableSecs.includes(String(f.section)))) && html`<input id=${availableSecs.length ? undefined : "c-section"} aria-label="Sec" className=${'input'+(errs.section?' err':'')} style=${{maxWidth:160}} inputMode="numeric" pattern="[0-9]*" value=${f.section||''} placeholder=${LANG === 'th' ? 'เลข Sec เช่น 4' : 'Sec e.g. 4'} onChange=${function(e){set('section',e.target.value.trim());}} />`}
+        ${(!availableSecs.length || sectionOther || (f.section && !availableSecs.includes(String(f.section)))) && html`<input id=${availableSecs.length ? undefined : "c-section"} aria-label="Sec" className=${'input'+(errs.section?' err':'')} style=${{maxWidth:160}} inputMode=${isCU(state)?'numeric':'text'} value=${f.section||''} placeholder=${isCU(state)?(LANG === 'th' ? 'เลข Sec เช่น 4' : 'Sec e.g. 4'):'2300/02'} onChange=${function(e){set('section',e.target.value.trim());}} />`}
       </div>
       ${f.section && html`<div className="tiny muted" style=${{marginTop:6}}>${(function(){var fake={code:f.code,section:f.section,semesterId:semVal}; var detail=SharedCatalog.verifiedPolicyTemplate(fake,state);return detail ? (LANG === 'th' ? 'พบเกณฑ์ยืนยันแล้วสำหรับ Sec นี้' : 'Verified grading policy found for this section') : (LANG === 'th' ? 'ยังไม่มีเกณฑ์ที่ยืนยันสำหรับ Sec นี้ ไม่ใช้ข้อมูลของ Sec อื่น' : 'No verified grading rule for this section; nothing copied from other sections');})()}</div>`}
     <//>
@@ -8938,7 +8949,7 @@ function FinalGradeModal(p) {
   var state = useApp(), c = state.courses.find(function (x) { return x.id === p.props.courseId; });
   var sum = c ? C.courseSummary(c, state) : null;
   var calc = c ? C.courseGrade(Object.assign({}, c, { finalGrade: null }), state, sum) : null;
-  var gs = useState(c ? (c.finalGrade || (calc && calc.label) || '') : ''), g = gs[0], setG = gs[1];
+  var gs = useState(c ? (c.finalGrade || '') : ''), g = gs[0], setG = gs[1];
   if (!c) return null;
   var grades = C.sortedGrades(C.gradesFor(c, state));
   var save = function () {

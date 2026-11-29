@@ -94,6 +94,17 @@ function run(read,URLCtor=URL) {
   check('partial syllabus ceiling',C.bestReachable(C.courseSummary(rc,rd),reviewGrades).label==='A');
   rd=rs([ar('m',40,null,100,false,'assignment'),ar('f',60,null,60,false,'final')]);
   check('unknown homework is not assumed full',C.requiredExamAverage(80,C.courseSummary(rc,rd))===null);
+
+  const secHelpers=html.slice(html.indexOf('function splitCourseSection('),html.indexOf('var Scan = (function'));
+  const sectionApi=new Function(secHelpers+';return {sectionOf,sectionKey};')();
+  check('TU group identity preserves leading zero',sectionApi.sectionOf({code:'AC201',section:'0100/02'},{settings:{institution:'tu'}})==='0100/02');
+  check('TU numeric section preserves display padding',sectionApi.sectionOf({code:'AC201',section:'0100'},{settings:{institution:'tu'}})==='0100');
+  check('CU numeric section remains normalized',sectionApi.sectionOf({code:'2601115',section:'0004'},{settings:{institution:'cu'}})==='4');
+  check('section comparison preserves distinct groups',sectionApi.sectionKey('0100/02')!==sectionApi.sectionKey('0100/03')&&sectionApi.sectionKey('0100/02')===sectionApi.sectionKey('100/2'));
+  const bonusState=rs([ar('m',60,100),ar('f',50,null)]);
+  const bonusCourse={...rc,advancedPolicy:{weightReview:C.courseSummary(rc,bonusState).weightKey}};
+  check('confirmed bonus weights may estimate above 100',C.courseSummary(bonusCourse,bonusState).expected===110&&C.courseGrade(bonusCourse,bonusState).label==='A');
+  check('official grade remains separate',C.courseGrade({...rc,finalGrade:'B'},rs([ar('m',100,110)])).kind==='confirmed');
   console.log('Planning checks passed: '+passed);
 }
 run(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'));

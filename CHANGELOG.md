@@ -1,3 +1,9 @@
+## 2026-11-29 — ChatGPT — section identity and GPA follow-up
+
+- TU manual course entry now preserves Sec/Group text and leading zeroes, and explicit different TU groups do not match during loose imports. CU numeric identity remains unchanged. No new schedule or exam data.
+- What-if grade choices use the semester GPA option engine's bounds; confirmed bonus-weight predictions can exceed 100; official grade recording no longer preselects an estimate.
+- Files: `public/index.html`, `tests/planning.mjs`, `AGENTS.md`. Pure JS checks passed; browser CI pending. Still need source-backed catalog/syllabus expansion, further import and priority refinements, advanced grading consistency.
+
 ## 2026-11-29 — ChatGPT — post-enrollment grade review
 
 - Owner scope: post-registration grade tracking; defer class timetables and exam dates. Preserve raw over-max marks, flag before estimates, allow user-confirmed extra credit; exact-layout overweight confirmation; fix partial syllabus ceiling and unknown-work exam estimates; retain priority for unreachable original targets. No production changes.
