@@ -752,8 +752,22 @@ async function runFirstCourseCU(browser) {
   await page.locator('.course-start-action .btn').nth(1).click();
   await page.locator('#c-name').fill('First course');
   await page.locator('.modal-foot .btn.primary').click();
-  await page.getByTestId('first-course-ai-tip').waitFor();
-  if(!(await page.getByTestId('askai-open').isVisible()))errors.push('first CU course should recommend AI import');
+  // Wait for the successful course save and the current AI Hub UI, not the retired course-ai button.
+  try {
+    await page.waitForFunction(()=>GradeSpace.S.state.courses.length===1);
+    await page.getByTestId('first-course-ai-tip').waitFor({state:'visible'});
+    await page.getByTestId('askai-open').waitFor({state:'visible'});
+  } catch (error) {
+    console.error('First CU course AI onboarding state:', await page.evaluate(()=>({
+      route:location.hash,
+      courses:GradeSpace.S.state.courses.length,
+      firstCourseAiSeen:GradeSpace.S.state.settings.firstCourseAiSeen===true,
+      aiHub:!!document.querySelector('[data-testid="ai-hub"]'),
+      aiTip:!!document.querySelector('[data-testid="first-course-ai-tip"]'),
+      askAi:!!document.querySelector('[data-testid="askai-open"]')
+    })));
+    throw error;
+  }
   await page.keyboard.press('Escape');
   await page.getByTestId('ai-hub').waitFor({state:'detached'});
   const saved=await page.evaluate(()=>GradeSpace.S.state.courses[0]);
