@@ -1047,7 +1047,7 @@ a.me-row:hover{background:var(--surface-2)}.me-row>.ic{color:var(--muted)}
 .gs-tour-card { position:fixed; z-index:40; width:min(420px,calc(100vw - 24px)); left:50%; transform:translateX(-50%); background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:22px; box-shadow:0 12px 38px rgba(0,0,0,.24); padding:16px; }
 .gs-tour-card.gs-tour-top { top:calc(12px + env(safe-area-inset-top,0px)); }
 .gs-tour-card.gs-tour-bottom { bottom:calc(84px + env(safe-area-inset-bottom,0px)); }
-.gs-tour-label { font-size:12px; font-weight:700; color:var(--ink-2); }
+.gs-tour-label { display:inline-flex; align-items:center; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.25; background:var(--surface-3); color:var(--ink); padding:6px 10px; border-radius:999px; white-space:nowrap; }
 .gs-tour-title { font-size:18px; font-weight:750; margin:6px 0; }
 .gs-tour-card p,.gs-tour-inline p { font-size:14px; line-height:1.5; margin:0 0 10px; color:var(--ink-2); }
 .gs-tour-inline { border:1px solid var(--line); background:var(--surface-2); border-radius:14px; padding:12px; }
@@ -5150,7 +5150,7 @@ function commit(next, opts) {
   var hasCourse = hasRealCourseHistory(next);
   // Account-wide, not per semester/campus. Preserve the marker through undo, deletes and imports.
   if (seen || hasCourse) next.settings.firstCourseAiSeen = true;
-  if (!seen && hasCourse && !(opts && opts.skipFirstCourseAi) && !(S.modal && S.modal.type === 'scan')) S.firstCourseAiPending = true;
+  if (!seen && hasCourse && !guideSeen() && !(opts && opts.skipFirstCourseAi) && !(S.modal && S.modal.type === 'scan')) S.firstCourseAiPending = true;
   if (opts && opts.undo) S.undo = { prev: S.state };
   ensureCourseColors(next);
   next.updatedAt = Date.now();
@@ -10029,7 +10029,7 @@ function App() {
   LANG = state.settings.lang || LANG;
   useEffect(function () {
     var key=guideKey(), g=S.guide;
-    if(g && (g.key!==key || g.uni!==uniOf(state))){ S.guide=null; g=null; }
+    if(g && (g.key!==key || g.uni!==uniOf(state))){ S.guide=null; g=null; emit(); }
     if(!g && !guideSeen() && !hasRealCourseHistory(state) && !state.settings.firstCourseAiSeen){ startGuide(false); return; }
     if(!g || S.modal) return;
     if(g.phase==='courses' && state.courses.length>g.count){
