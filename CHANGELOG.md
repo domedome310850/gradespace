@@ -1,3 +1,9 @@
+## 2026-12-02 — Codex: let new visitors use GradeSpace before sign-in
+
+- public/index.html opens the guest dashboard on first launch. Guests can choose CU or TU and keep data in separate local spaces. After adding a course, a dismissible sign-in prompt offers sync, with permanent access through the account menu or You page.
+- A new account copies guest data from its active, matching campus. Other guest data stays in the browser. Returning-user and OTP access rules are retained.
+- tests/smoke.mjs covers fresh visits, adding a course before sign-in, cancelling and dismissing the prompt, local reload, and campus-scoped account creation. public/sw.js uses app shell cache v26.
+
 ## 2026-11-29 — ChatGPT: preserve campus during new-account signup
 
 - `public/index.html`: pass selected campus explicitly into email and OTP login, retain pending campus while account load retries, and honor the chosen campus for new accounts without importing guest records from a different campus. Existing account campus and archived records remain protected.

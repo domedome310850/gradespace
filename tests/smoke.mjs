@@ -99,6 +99,12 @@ async function checkCourseCardDelete(page,errors) {
     if(g!==after[scope].gpa)errors.push('GPA not recalculated');
   }
 }
+async function openGuestSignIn(page) {
+  await page.evaluate(()=>{location.hash='me';});
+  await page.getByTestId('profile-signin').click();
+  await page.evaluate(()=>history.replaceState(null,'',location.pathname+location.search));
+}
+
 async function run(browser, lang, width) {
   const errors = [], overflow = [];
   const ctx = await browser.newContext({ viewport: { width, height: 900 } });
@@ -116,6 +122,7 @@ async function run(browser, lang, width) {
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push('console: ' + m.text()); });
   await page.clock.setFixedTime(new Date('2026-11-22T07:00:00Z'));
   await page.goto(PAGE);
+  await openGuestSignIn(page);
   await page.locator('#au-e').fill('test@example.com');
   if((await page.locator('.auth-card [data-testid=campus-brand]').getAttribute('aria-label'))!=='GradeSpace CU')errors.push('CU auth brand missing');
   if(!(await page.locator('.auth-card [data-testid=campus-brand]').evaluate(el=>{const a=getComputedStyle(el.querySelector('.brand-word')),b=getComputedStyle(el.querySelector('.brand-campus'));return a.fontSize===b.fontSize&&a.fontWeight===b.fontWeight&&b.backgroundColor==='rgba(0, 0, 0, 0)';})))errors.push('CU suffix should match brand size without badge');
@@ -501,6 +508,7 @@ async function runTU(browser, lang, width) {
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push('console: ' + m.text()); });
   await page.clock.setFixedTime(new Date('2026-11-22T07:00:00Z'));
   await page.goto(PAGE);
+  await openGuestSignIn(page);
   if(lang==='en'){await page.locator('.auth-card button',{hasText:'EN'}).first().click();}
   await page.locator('.auth-card button',{hasText:lang==='th'?'ธรรมศาสตร์':'Thammasat'}).click();
   if(await page.locator('#au-student').count()) errors.push('TU sign-in should not ask for a Chula student ID');
@@ -744,6 +752,7 @@ async function runFirstCourseCU(browser) {
   });
   page.on('pageerror',e=>errors.push('pageerror: '+e.message));
   await page.goto(PAGE);
+  await openGuestSignIn(page);
   await page.locator('#au-e').fill('test@example.com');
   await page.locator('#au-e').press('Enter');
   await page.waitForFunction(()=>window.GradeSpace&&GradeSpace.S.cloud&&GradeSpace.S.state.settings.institution==='cu');
@@ -809,6 +818,7 @@ async function runNewCampusWithGuest(browser, requested) {
   });
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(PAGE);
+  await openGuestSignIn(page);
   await page.locator('.auth-card button',{hasText:requested==='tu'?'ธรรมศาสตร์':'จุฬา'}).first().click();
   await page.locator('#au-e').fill('fresh-campus@example.com');
   await page.locator('#au-e').press('Enter');
@@ -822,8 +832,84 @@ async function runNewCampusWithGuest(browser, requested) {
   return errors.length;
 }
 
+async function runGuestFirst(browser, width, lang, campus) {
+  const errors=[];
+  const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===390?'dark':'light'});
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(10000);
+  await page.addInitScript(locale=>{
+    window.__D=null;
+    if(!localStorage.getItem('gradespace.th-default-v1')){
+      localStorage.setItem('gradespace.th-default-v1','1');
+      localStorage.setItem('gradespace.lang',locale);
+    }
+  },lang);
+  const scoreWrites=[];
+  const stub=FAKE_SUPABASE.replace("if(fn==='gs_load'||fn==='gs_me_load')",
+    "if(fn==='gs_save'){window.__savedState=args.p_data;return {data:null,error:null};} if(fn==='gs_load'||fn==='gs_me_load')");
+  await page.route('**/*',route=>{
+    const u=route.request().url();
+    if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))return route.continue();
+    for(const [k,f] of Object.entries(LIBS))if(u.includes(k))return route.fulfill({path:f,contentType:'application/javascript'});
+    if(u.includes('supabase.js'))return route.fulfill({body:stub,contentType:'application/javascript'});
+    if(route.request().method()==='POST')scoreWrites.push(u);
+    return route.abort();
+  });
+  page.on('pageerror',e=>errors.push(e.message));
+  const courseName=campus==='tu'?'Guest TU course':'Guest CU course';
+  try{
+    await page.goto(PAGE);
+    await page.locator('#main .empty').waitFor();
+    const prompt=page.getByTestId('guest-sync-prompt');
+    if(await page.locator('.auth-card').count()||await prompt.count())errors.push('first launch asked for sign-in before use');
+    if(campus==='tu')await page.locator('#main .seg').getByRole('button',{name:lang==='en'?'Thammasat':'ธรรมศาสตร์'}).click();
+    await page.waitForFunction(expected=>document.documentElement.dataset.uni===expected,campus);
+    await page.locator('#main a[href="#courses"]').click();
+    await page.locator('.course-start-action .btn').nth(1).click();
+    await page.locator('#c-name').fill(courseName);
+    await page.locator('.modal-foot .btn.primary').click();
+    await page.getByTestId('first-course-ai-tip').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('ai-hub').waitFor({state:'detached'});
+    await page.evaluate(()=>location.hash='courses');
+    await prompt.waitFor();
+    if(scoreWrites.length||await page.evaluate(()=>(window.__rpcs||[]).some(r=>/^gs_(?:me_)?(?:load|save)$/.test(r))))errors.push('guest opened or wrote an account');
+    if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))errors.push('guest page overflow');
+    const signIn=lang==='th'?'เข้าสู่ระบบ':'Sign in';
+    const later=lang==='th'?'ไว้ทีหลัง':'Later';
+    await prompt.getByRole('button',{name:signIn,exact:true}).click();
+    if(!(await page.locator('.auth-card [data-testid="campus-brand"]').getAttribute('aria-label')).endsWith(campus.toUpperCase()))errors.push('sign-in did not start on active campus');
+    await page.getByRole('button',{name:lang==='th'?'ใช้ต่อในโหมดผู้เยี่ยมชม':'Continue as guest'}).click();
+    await prompt.getByRole('button',{name:later,exact:true}).click();
+    await page.reload();
+    await page.locator('.ccard-name').filter({hasText:courseName}).waitFor();
+    if(await prompt.count())errors.push('dismissed sign-in prompt reappeared after reload');
+    // Simulate an archived workspace to verify that creating an account copies only the active campus.
+    await page.evaluate(other=>{
+      GradeSpace.update(d=>{(d.settings.spaces||={})[other]={courses:[{id:'other-campus',name:'Other campus private course'}]};});
+    },campus==='tu'?'cu':'tu');
+    await openGuestSignIn(page);
+    await page.locator('#au-e').fill('fresh-guest@example.com');
+    await page.locator('#au-e').press('Enter');
+    await page.waitForFunction(()=>window.__savedState);
+    const result=await page.evaluate(()=>({
+      account:window.__savedState,
+      guest:JSON.parse(localStorage.getItem('gradespace.v1')),
+    }));
+    if(result.account.settings.institution!==campus||result.account.courses[0]?.name!==courseName||
+        JSON.stringify(result.account).includes('other-campus'))errors.push('active guest data was not copied safely into account');
+    if(result.guest.courses[0]?.name!==courseName||
+        !JSON.stringify(result.guest.settings.spaces).includes('other-campus'))errors.push('local guest history was modified on sign-in');
+  }catch(e){errors.push(e.message);}
+  await ctx.close();
+  console.log('Guest first '+[width,lang,campus].join(' ')+': '+(errors.join(' | ')||'PASS'));
+  return errors.length;
+}
+
 const browser = await chromium.launch();
 let bad = 0;
+bad += await runGuestFirst(browser,390,'th','cu');
+bad += await runGuestFirst(browser,1280,'en','tu');
 for (const lang of ['th', 'en']) for (const w of [390, 1280, 1800]) bad += await run(browser, lang, w);
 for (const lang of ['th', 'en']) for (const w of [390, 1280]) bad += await runTU(browser, lang, w);
 for (const w of [390, 1280]) bad += await runOTP(browser, w);
