@@ -125,6 +125,12 @@ data and fails on any error or sideways scrolling. Also click through what you c
 
 ## Open work
 
+- **Guest-first onboarding (2026-12-02):** New visitors start on the dashboard with local guest storage. They can
+  choose CU or TU in the app. After the first real course, the dashboard and course list offer optional sign-in
+  for sync. Dismissing the prompt retains sign-in in the account menu and You page. Existing accounts and OTP
+  session handling retain their original access rules. A new account copies only guest records from the active,
+  matching university and leaves the full guest history in the browser.
+
 - **Exam rooms (owner requested on 2026-11-22):** 310 private rules covering 110 courses in `gs_room_data.rules` for 2569/s1/fin. PR #7 now uses `gs_exam_device` and `gs_room_data.device_profiles` with a random browser-specific secret stored per email; no email verification or extra login. Different browsers must re-enter the ID. The original grade store is unchanged (email-only access is not verified identity). One malformed PDF p.3 interval omitted pending faculty confirmation. SQL device-isolation tests passed, browser smoke and deployment pending.
 - **Secure sign-in step 1 (2026-11-26, PR feat/verified-signin):** code-based sign-in built behind `GS_WEB.otp=false`;
   migration `20261126_verified_email_signin.sql` written and tested locally, **not applied**. Owner checklist in

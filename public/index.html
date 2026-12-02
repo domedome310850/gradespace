@@ -3327,7 +3327,11 @@ en: {
   'auth.intro': 'Enter your email to start right away. No password or one-time code needed.', 'auth.enter': 'Continue',
   'auth.email': 'Email',
   'auth.guest': 'Use without an account', 'auth.guestHint': 'Your data stays in this browser only.', 'auth.err.email': 'Enter a valid email address.',
-  'auth.migrated': 'Moved the grades on this device into your account',
+  'auth.migrated': 'Copied this university’s grades from this browser to your account',
+  'guest.signIn': 'Sign in', 'guest.keepUsing': 'Continue as guest',
+  'guest.syncTitle': 'Keep using GradeSpace on other devices',
+  'guest.syncNote': 'Your work is saved in this browser. Sign in to sync it.',
+  'guest.later': 'Later',
   'account': 'Account', 'account.signedInAs': 'Using {e}', 'account.signOut': 'Sign out', 'account.signOutQ': 'Sign out?',
   'account.signOutBody': 'Your grades stay saved under your email. Type the same email on any device to see them again.',
   'account.guestP': 'You’re using GradeSpace without an email, so your data is only in this browser. Enter your email to keep it and use it on other devices.',
@@ -3996,7 +4000,11 @@ th: {
   'auth.intro': 'กรอกอีเมลแล้วเข้าใช้งานได้ทันที ไม่ต้องใส่รหัสผ่านหรือ OTP', 'auth.enter': 'เข้าใช้งาน',
   'auth.email': 'อีเมล',
   'auth.guest': 'ใช้งานโดยไม่สมัคร', 'auth.guestHint': 'ข้อมูลจะอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น', 'auth.err.email': 'ใส่อีเมลให้ถูกต้อง',
-  'auth.migrated': 'ย้ายข้อมูลเกรดในเครื่องนี้เข้าบัญชีแล้ว',
+  'auth.migrated': 'คัดลอกข้อมูลเกรดของมหาวิทยาลัยนี้จากเบราว์เซอร์เข้าบัญชีแล้ว',
+  'guest.signIn': 'เข้าสู่ระบบ', 'guest.keepUsing': 'ใช้ต่อในโหมดผู้เยี่ยมชม',
+  'guest.syncTitle': 'ใช้ GradeSpace ต่อบนเครื่องอื่น',
+  'guest.syncNote': 'ข้อมูลอยู่ในเบราว์เซอร์นี้ เข้าสู่ระบบเพื่อซิงก์ข้ามเครื่อง',
+  'guest.later': 'ไว้ทีหลัง',
   'account': 'บัญชี', 'account.signedInAs': 'ใช้งานด้วย {e}', 'account.signOut': 'ออกจากระบบ', 'account.signOutQ': 'ออกจากระบบ?',
   'account.signOutBody': 'ข้อมูลเกรดยังเก็บไว้กับอีเมลนี้ พิมพ์อีเมลเดิมก็เข้าใช้งานได้อีก',
   'account.guestP': 'ตอนนี้ใช้งานแบบไม่ใส่อีเมล ข้อมูลจึงอยู่ในเบราว์เซอร์นี้เท่านั้น ใส่อีเมลเพื่อเก็บข้อมูลไว้และใช้ได้หลายเครื่อง',
@@ -4770,6 +4778,8 @@ function applyUni(d, v) {
   if (!d.settings.university || d.settings.university === t('uni.cuFull') || d.settings.university === t('uni.tuFull') || /จุฬา|Chula|ธรรมศาสตร์|Thammasat/i.test(d.settings.university)) d.settings.university = t(v === 'tu' ? 'uni.tuFull' : 'uni.cuFull');
 }
 // Picker: ask first when the current space has courses (they are kept, just put aside).
+function isWebGuest() { return !!(S.web && !S.web.user); }
+function canChooseUniversity() { return isWebGuest() || canSwitchUniversity(); }
 function canSwitchUniversity(user) {
   user = user || (S.web && S.web.user);
   return !!(user && user.verified && user.campusAdmin === true);
@@ -4778,13 +4788,13 @@ function verifiedWebUser(u) {
   return { id: u.id, email: String(u.email).toLowerCase(), verified: true, campusAdmin: !!(u.app_metadata && u.app_metadata.gradespace_admin === true) };
 }
 function setUni(v, quiet) {
-  if (!canSwitchUniversity() || (v !== 'cu' && v !== 'tu')) return;
+  if (!canChooseUniversity() || (v !== 'cu' && v !== 'tu')) return;
   // The space the data currently belongs to (an unset profile is Chula), not the sign-in screen's choice.
   var st = S.state, cur = st.settings.institution === 'tu' ? 'tu' : 'cu';
   if (v === cur && st.settings.institution) return;
   if (v === cur) { update(function (d) { d.settings.institution = v; }); return; }
   var go = function () {
-    if (!canSwitchUniversity()) return;
+    if (!canChooseUniversity()) return;
     update(function (d) { applyUni(d, v); });
     toast(t('space.switched', { u: t(v === 'tu' ? 'uni.tuFull' : 'uni.cuFull') }));
     if (location.hash && location.hash !== '#dashboard' && !/^#(me|preferences)$/.test(location.hash)) location.hash = 'dashboard';
@@ -7245,7 +7255,10 @@ function Dashboard(p) {
   var state = p.state, cur = curSemester(state);
   if (!cur) return html`<div><div className="page-head"><div><h1>${t('nav.dashboard')}</h1><p>${t('tagline')}</p></div></div>
     <${TuAcademicOverview} state=${state} /><div className="empty"><h3>${t('start.title')}</h3><p className="no-wrap">${t('start.dashboard')}</p>
-      <a className="btn primary" href="#courses"><${Icon} n="book" />${t('start.goCourses')}</a>
+      <div className="row wrap" style=${{justifyContent:'center'}}>
+        ${isWebGuest() && html`<${UniPicker} value=${uniOf(state)} onChange=${setUni} />`}
+        <a className="btn primary" href="#courses"><${Icon} n="book" />${t('start.goCourses')}</a>
+      </div>
     </div></div>`;
   var courses = sortCourses(state.courses.filter(function (c) { return c.semesterId === cur.id; }));
   var semC = C.semesterStats(state, cur.id, 'confirmed'), semE = C.semesterStats(state, cur.id, 'estimated');
@@ -8349,7 +8362,7 @@ function Preferences(p) {
       </section>
       <section className="card pad stack"><h2 style=${{ fontSize: 18 }}>${t('profile')}</h2>
         <div className="grid3">
-          <div className="field"><label>${t('uni.label')}</label>${canSwitchUniversity() ? html`<${UniPicker} value=${uniOf(state)} onChange=${setUni} /><div className="hint">${t('uni.hint')} ${t('space.note')}</div>` : html`<div>${t(isCU(state)?'uni.cuFull':'uni.tuFull')}</div>`}</div>
+          <div className="field"><label>${t('uni.label')}</label>${canChooseUniversity() ? html`<${UniPicker} value=${uniOf(state)} onChange=${setUni} /><div className="hint">${t('uni.hint')} ${t('space.note')}</div>` : html`<div>${t(isCU(state)?'uni.cuFull':'uni.tuFull')}</div>`}</div>
           <${Field} label=${t('university')} id="pf-u" hint=${t('optional')}><input id="pf-u" className="input" value=${st.university || ''} placeholder=${t('universityPh')} onChange=${function (e) { var v = e.target.value; update(function (d) { d.settings.university = v; }); }} /><//>
           <${Field} label=${t('programCredits')} id="pf-c" hint=${t('programCreditsHint')}><${NumCell} label=${t('programCredits')} value=${st.plannedCredits} placeholder=${t('eg', { v: '128' })} onChange=${function (v) { update(function (d) { d.settings.plannedCredits = v; }); }} /><//>
           <${Field} label=${t('targetCGPA')} id="pf-t"><${NumCell} label=${t('targetCGPA')} value=${st.targetCGPA} placeholder=${t('eg', { v: '3.50' })} onChange=${function (v) { update(function (d) { d.settings.targetCGPA = v; }); }} /><//>
@@ -9655,6 +9668,7 @@ function AccountMenu(p) {
       <div className="acct-row"><span>${t('language')}</span><${Seg} label=${t('language')} value=${LANG} onChange=${function (v) { update(function (d) { d.settings.lang = v; }); }} options=${[{ v: 'th', l: 'TH' }, { v: 'en', l: 'EN' }]} /></div>
       <div className="acct-row"><span>${t('theme')}</span><${Seg} label=${t('theme')} value=${theme} onChange=${function (v) { update(function (d) { d.settings.theme = v; }); }} options=${[{ v: 'light', l: t('theme.light') }, { v: 'dark', l: t('theme.dark') }]} /></div>
       <a className="acct-link" href="#preferences" onClick=${function () { setOpen(false); }}><${Icon} n="sliders" s=${16} />${t('nav.settings')}</a>
+      ${isWebGuest() && html`<button type="button" className="btn primary" data-testid="account-signin" onClick=${goAuth}>${t('guest.signIn')}</button>`}
       ${user && html`<button type="button" className="btn" data-testid="account-signout" style=${{color:'var(--bad)',width:'100%'}} onClick=${function () { setOpen(false); confirmDialog({ title: t('account.signOutQ'), body: t('account.signOutBody'), confirmLabel: t('account.signOut'), onConfirm: signOut }); }}>${t('account.signOut')}</button>`}
     </div>`}
   </div>`;
@@ -9931,11 +9945,12 @@ function MePage(p) {
       <span className="avatar me-avatar">${user ? initialOf(user) : html`<${Icon} n="user" />`}</span>
       <div className="grow"><b>${user ? user.email : t('me.local')}</b><${StudentIdentity} state=${state}/><${SaveState} /></div><${Icon} n="chevronRight" />
     </a>
+    ${isWebGuest() && html`<button type="button" className="btn" data-testid="profile-signin" style=${{marginTop:10}} onClick=${goAuth}>${t('guest.signIn')}</button>`}
     ${user && html`<button type="button" data-testid="profile-signout" className="me-row me-signout" onClick=${function () { confirmDialog({ title: t('account.signOutQ'), body: t('account.signOutBody'), confirmLabel: t('account.signOut'), onConfirm: signOut }); }}><span className="grow">${t('account.signOut')}</span><${Icon} n="chevronRight" /></button>`}
     ${canSwitchUniversity(user)&&html`<button type="button" className="btn" data-testid="workspace-shortcut" style=${{width:'100%',marginTop:10}} onClick=${()=>setUni(isCU(state)?'tu':'cu')}>${t(isCU(state)?'student.shortcutTu':'student.shortcutCu')}</button><div className="tiny muted" style=${{marginTop:10}}>${t('student.shortcut')}</div>`}
     <h2 className="me-h">${t('me.display')}</h2>
     <div className="card me-list">
-      <div className="me-row"><${Icon} n="book" /><span className="grow">${t('uni.label')}</span>${canSwitchUniversity(user)?html`<${UniPicker} value=${uniOf(state)} onChange=${setUni} />`:html`<span>${t(isCU(state)?'uni.cuFull':'uni.tuFull')}</span>`}</div>
+      <div className="me-row"><${Icon} n="book" /><span className="grow">${t('uni.label')}</span>${canChooseUniversity()?html`<${UniPicker} value=${uniOf(state)} onChange=${setUni} />`:html`<span>${t(isCU(state)?'uni.cuFull':'uni.tuFull')}</span>`}</div>
       <div className="me-row"><${Icon} n="globe" /><span className="grow">${t('language')}</span><${Seg} label=${t('language')} value=${LANG} onChange=${function (v) { update(function (d) { d.settings.lang = v; }); }} options=${[{ v: 'th', l: 'TH' }, { v: 'en', l: 'EN' }]} /></div>
       <div className="me-row"><${Icon} n=${theme === 'dark' ? 'moon' : 'sun'} /><span className="grow">${t('theme')}</span><${Seg} label=${t('theme')} value=${theme} onChange=${function (v) { update(function (d) { d.settings.theme = v; }); }} options=${[{ v: 'light', l: t('theme.light') }, { v: 'dark', l: t('theme.dark') }]} /></div>
     </div>
@@ -9944,6 +9959,22 @@ function MePage(p) {
       ${links.map(function (n) { return html`<a key=${n.id} className="me-row" href=${'#' + n.id}><${Icon} n=${n.icon} /><span className="grow">${t('nav.' + (n.key || n.id))}</span><${Icon} n="chevronRight" /></a>`; })}
     </div>
   </div>`;
+}
+function GuestSyncPrompt() {
+  var key = 'gradespace.guest-sync-dismissed';
+  var ds = useState(function () { try { return localStorage.getItem(key) === '1'; } catch (e) { return false; } });
+  if (ds[0]) return null;
+  function dismiss() {
+    try { localStorage.setItem(key, '1'); } catch (e) { /* the prompt can still be dismissed */ }
+    ds[1](true);
+  }
+  return html`<section className="card pad row between wrap" data-testid="guest-sync-prompt" aria-label=${t('guest.syncTitle')} style=${{gap:12,marginBottom:18}}>
+    <div className="grow"><strong>${t('guest.syncTitle')}</strong><div className="small muted">${t('guest.syncNote')}</div></div>
+    <div className="row wrap">
+      <button type="button" className="btn sm" onClick=${goAuth}>${t('guest.signIn')}</button>
+      <button type="button" className="btn ghost sm" onClick=${dismiss}>${t('guest.later')}</button>
+    </div>
+  </section>`;
 }
 function App() {
   var state = useApp();
@@ -9999,7 +10030,10 @@ function App() {
         <${TopbarDisplay} state=${state} />
         <${AccountMenu} state=${state} />
       </header>
-      <main className="page" id="main">${page}</main>
+      <main className="page" id="main">
+        ${isWebGuest() && (route.page === 'dashboard' || route.page === 'courses') && hasRealCourseHistory(state) && html`<${GuestSyncPrompt} />`}
+        ${page}
+      </main>
     </div>
     <nav className="bottomnav" aria-label=${t('mainNav')}>
       ${BOTTOM_NAV.map(function (n) { if (n.center) return html`<button key=${n.id} type="button" className="nav-ai" data-testid="nav-ai" aria-label=${t('chat.title')} onClick=${function () { try { localStorage.setItem(AI_FAB_INTRO_KEY, '1'); } catch (e) { /* ignore */ } openModal('chat', {}); }}><span className="nav-ai-dot"><${Icon} n="spark" s=${24} /></span><span>${t('chat.nav')}</span></button>`; var on = n.id === 'me' ? ME_PAGES.indexOf(active) >= 0 : active === n.id; return html`<a key=${n.id} href=${'#' + n.id} aria-current=${on ? 'page' : null}><${Icon} n=${n.icon} s=${22} /><span>${t('navShort.' + n.id)}</span></a>`; })}
@@ -10059,6 +10093,7 @@ function stopSync() {
 function startGuest() {
   stopSync();
   S.web.user = null;
+  S.authFromGuest = false;
   try { localStorage.setItem('gradespace.mode', 'guest'); localStorage.removeItem(EMAIL_KEY); } catch (e) { /* ignore */ }
   S.localKey = undefined;
   S.state = Store.Local.load() || freshState();
@@ -10226,7 +10261,7 @@ function startUser(user, selectedUni) {
   // Keep the pending preference through a failed load or reload until the account is resolved.
   logRegistration(user.email);
   stopSync();
-  var w = S.web; w.user = user;
+  var w = S.web; w.user = user; S.authFromGuest = false;
   try { localStorage.removeItem('gradespace.mode'); localStorage.setItem(EMAIL_KEY, user.email); } catch (e) { /* ignore */ }
   S.localKey = Store.KEY + ':' + user.email;
   S.state = Store.Local.load(S.localKey) || freshState();
@@ -10250,6 +10285,8 @@ function startUser(user, selectedUni) {
         var guest = Store.Local.load();
         var guestUni = guest && guest.settings.institution === 'tu' ? 'tu' : 'cu';
         if (guest && guestUni === requestedUni && spaceHasData(guest)) {
+          // Copy only the selected campus. The complete guest history stays in the browser.
+          delete guest.settings.spaces;
           guest.settings.onboarded = true; S.state = guest; toast(t('auth.migrated'));
         }
         applyUni(S.state, requestedUni);
@@ -10316,13 +10353,22 @@ function signOut() {
       'Could not sync changes. Your latest data is kept on this device.');
   });
 }
-function goAuth() { S.authScreen = true; emit(); }
+function goAuth() {
+  S.authFromGuest = isWebGuest();
+  S.authScreen = true; emit();
+}
+function continueAsGuest() {
+  if (!S.authFromGuest) { startGuest(); return; }
+  clearPendingUniversity();
+  S.authFromGuest = false;
+  S.authScreen = false; emit();
+}
 function AuthScreen() {
   var existing = S.web && S.web.user;
   var es = useState(existing ? existing.email : ''), email = es[0], setEmail = es[1];
   var ers = useState(null), err = ers[0], setErr = ers[1];
   var sidS=useState(''), sid=sidS[0], setSid=sidS[1];
-  var uniS=useState(function(){try{return existing?uniOf(S.state):localStorage.getItem(UNI_PENDING_KEY)||'cu';}catch(e){return existing?uniOf(S.state):'cu';}}), uni=uniS[0], setUniLocal=uniS[1];
+  var uniS=useState(function(){return existing||S.authFromGuest?uniOf(S.state):uniPending==='tu'?'tu':'cu';}), uni=uniS[0], setUniLocal=uniS[1];
   var pickedUni=useRef(false);
   var pickUni=function(v){pickedUni.current=true;setUniLocal(v);setSid('');setErr(null);uniPending=v;try{localStorage.setItem(UNI_PENDING_KEY,v);}catch(e){/* ignore */}};
   var savingS=useState(false), saving=savingS[0], setSaving=savingS[1];
@@ -10404,7 +10450,7 @@ function AuthScreen() {
           : 'When using an email, your course and assessment scores are shared with the GradeSpace administrator.'}</p>
       </div>
       <div className="auth-divider"></div>
-      ${existing ? html`<button className="btn ghost" style=${{width:"100%"}} disabled=${saving} onClick=${function(){S.authScreen=false;emit();}}>${t("cancel")}</button>` : html`<button className="btn ghost" style=${{ width: '100%' }} disabled=${saving} onClick=${startGuest}>${t('auth.guest')}</button><p className="hint" style=${{ textAlign: 'center', margin: '6px 0 0' }}>${t('auth.guestHint')}</p>`}
+      ${existing ? html`<button className="btn ghost" style=${{width:"100%"}} disabled=${saving} onClick=${function(){S.authScreen=false;emit();}}>${t("cancel")}</button>` : html`<button className="btn ghost" style=${{ width: '100%' }} disabled=${saving} onClick=${continueAsGuest}>${t(S.authFromGuest?'guest.keepUsing':'auth.guest')}</button><p className="hint" style=${{ textAlign: 'center', margin: '6px 0 0' }}>${t('auth.guestHint')}</p>`}
     </div>
   </div>`;
 }
@@ -10424,29 +10470,30 @@ function webBoot() {
   var cfg = window.GS_WEB;
   var otp = cfg.otp === true;
   S.web = { otp: otp, client: window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: otp, autoRefreshToken: otp, detectSessionInUrl: false } }), user: null };
-  var saved = null, guestPref = false;
+  var saved = null;
   try {
     if (localStorage.getItem('gradespace.th-default-v1') !== '1') { localStorage.setItem('gradespace.th-default-v1', '1'); localStorage.setItem('gradespace.lang', 'th'); }
     var l = localStorage.getItem('gradespace.lang');
     if (l === 'th' || l === 'en') LANG = l; else LANG = 'th';
     saved = localStorage.getItem(EMAIL_KEY);
-    guestPref = localStorage.getItem('gradespace.mode') === 'guest';
   } catch (e) { /* ignore */ }
   S.state = freshState();
   ReactDOM.createRoot(document.getElementById('root')).render(h(Root));
   if (otp) {
     // Only a verified session opens an account; a remembered email just pre-fills the sign-in form.
+    function withoutSession() {
+      if (saved) { S.authScreen = true; S.ready = true; emit(); }
+      else startGuest();
+    }
     Promise.resolve(S.web.client.auth.getSession()).then(function (r) {
       var u = r && r.data && r.data.session && r.data.session.user;
       if (u && u.email) startUser(verifiedWebUser(u));
-      else if (guestPref && !saved) startGuest();
-      else { S.authScreen = true; S.ready = true; emit(); }
-    }, function () { S.authScreen = true; S.ready = true; emit(); });
+      else withoutSession();
+    }, withoutSession);
     return;
   }
   if (saved) startUser({ id: saved, email: saved });
-  else if (guestPref) startGuest();
-  else { S.authScreen = true; S.ready = true; emit(); }
+  else startGuest();
 }
 
 /* ================= boot ================= */
