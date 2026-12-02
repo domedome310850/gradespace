@@ -2678,23 +2678,9 @@ var SharedCatalog = (function () {
   }
   function examsFor(c,state) {
     var row = byOffering(c,state);
-    if (row) { var mid = exam(row,'mid'), fin = exam(row,'fin'); if (mid || fin) return {mid:mid,fin:fin}; }
-    return commonExams(c,state);
-  }
-  // When the student's section is unknown (or the sheet has no row for it), exam dates can still be shown
-  // if every listed section of this course, year and term has the same date and time. Rooms are never
-  // shared across sections, so they are left out.
-  function commonExams(c,state) {
-    var ctx = context(c,state); if (!ctx) return null;
-    var prefix = [ctx.academic, ctx.term, ctx.code].join('|') + '|';
-    var list = [];
-    Object.keys(offerings).forEach(function (k) { if (k.indexOf(prefix) === 0) { var r = pick(offerings,k); if (r) list.push(r); } });
-    if (!list.length) return null;
-    var sig = function (e) { return e ? e.date + ' ' + e.time : '-'; };
-    var m0 = exam(list[0],'mid'), f0 = exam(list[0],'fin');
-    if (!list.every(function (r) { return sig(exam(r,'mid')) === sig(m0) && sig(exam(r,'fin')) === sig(f0); })) return null;
-    var strip = function (e) { return e ? Object.assign({}, e, { location: '', source: 'shared-all-secs' }) : null; };
-    return m0 || f0 ? { mid: strip(m0), fin: strip(f0), allSecs: true } : null;
+    if (!row) return null;
+    var mid = exam(row,'mid'), fin = exam(row,'fin');
+    return mid || fin ? {mid:mid,fin:fin} : null;
   }
   function course(code) { return verifiedCatalog[base(code)] || null; }
   function verifiedPolicyTemplate(c,state) {
@@ -3097,7 +3083,7 @@ en: {
   'fab.introPGeneric': 'Use ChatGPT, Gemini or Claude to add courses and scores; you can also scan images directly.', 'fab.try': 'Try it', 'fab.later': 'Later', 'acct.menu': 'Account, language and theme', 'search.short': 'Search',
   'reg.teachers': 'instructor {t}',
   'reg.secLine': 'Sec {s}: {w}',
-  'exam.srcReg': 'Exam dates from Chula Reg, updated automatically every day',
+  'exam.srcReg': 'Chula Registrar',
   'pred.savedByYou': '(your saved value)',
   'pred.srcAll': 'all your graded work ({k} items)',
   'pred.srcGroup': 'your graded {n} ({k} items)',
@@ -3271,7 +3257,7 @@ en: {
   'cat.tplChip': 'Criteria ready', 'cat.pickedTpl': 'Grade cut-offs and assessments will be added from: {src}. Sections can differ, so check them against your own syllabus.',
   'cat.pickedNoTpl': 'This course has no criteria in the list yet. Add assessments yourself or scan a syllabus screenshot later.',
   'cat.clear': 'Don’t use', 'cat.noMatch': 'Not in the list. Type the details below.',
-  'exam.mid': 'Midterm {d}', 'exam.fin': 'Final {d}', 'exam.tbd': 'to be announced', 'viewCourse': 'View course',
+  'exam.mid': 'Midterm {d}', 'exam.fin': 'Final {d}', 'exam.tbd': 'to be announced', 'exam.section': 'check the registered section', 'viewCourse': 'View course',
   'plan.btn': 'Pick by major', 'plan.fromModal': 'Pick several courses by major', 'plan.title': 'Pick courses by major',
   'plan.intro': 'Choose your major, year and term, then tick the courses you’re taking. Codes, names, credits and exam dates are filled in for you.',
   'plan.pick': 'Major, year, term', 'plan.pickPh': 'Choose, e.g. Accounting Year 1 Term 2', 'plan.label': '{m}, Year {y} Term {t}',
@@ -3766,7 +3752,7 @@ th: {
   'fab.introPGeneric': 'ใช้ ChatGPT, Gemini หรือ Claude เพิ่มวิชาและคะแนน หรือสแกนภาพโดยตรงได้', 'fab.try': 'ลองเลย', 'fab.later': 'ไว้ทีหลัง', 'acct.menu': 'บัญชี ภาษา และธีม', 'search.short': 'ค้นหา',
   'reg.teachers': 'ผู้สอน {t}',
   'reg.secLine': 'Sec {s}: {w}',
-  'exam.srcReg': 'วันสอบจากระบบทะเบียน (Reg จุฬาฯ) อัปเดตอัตโนมัติทุกวัน',
+  'exam.srcReg': 'Reg จุฬาฯ',
   'pred.savedByYou': '(ค่าที่คุณบันทึกไว้)',
   'pred.srcAll': 'ผลงานรวมที่ตรวจแล้ว {k} ชิ้น',
   'pred.srcGroup': ' {n} ที่ตรวจแล้ว {k} ชิ้น',
@@ -3940,7 +3926,7 @@ th: {
   'cat.tplChip': 'มีเกณฑ์พร้อม', 'cat.pickedTpl': 'จะเพิ่มเกณฑ์ตัดเกรดและงานให้อัตโนมัติ จาก {src} แต่ละตอนเรียนอาจต่างกัน ตรวจกับประมวลรายวิชาของตัวเองอีกครั้ง',
   'cat.pickedNoTpl': 'วิชานี้ยังไม่มีเกณฑ์ในรายชื่อ เพิ่มงานเอง หรือสแกนภาพหน้าจอประมวลรายวิชาทีหลังได้',
   'cat.clear': 'ไม่ใช้', 'cat.noMatch': 'ไม่พบในรายชื่อ พิมพ์รายละเอียดเองด้านล่างได้เลย',
-  'exam.mid': 'สอบกลางภาค {d}', 'exam.fin': 'สอบปลายภาค {d}', 'exam.tbd': 'รอประกาศ', 'viewCourse': 'ดูวิชา',
+  'exam.mid': 'สอบกลางภาค {d}', 'exam.fin': 'สอบปลายภาค {d}', 'exam.tbd': 'รอประกาศ', 'exam.section': 'ตรวจสอบ Sec ที่ลงทะเบียน', 'viewCourse': 'ดูวิชา',
   'plan.btn': 'เลือกวิชาตามสาขา', 'plan.fromModal': 'เลือกหลายวิชาพร้อมกันตามสาขา', 'plan.title': 'เลือกวิชาตามสาขา',
   'plan.intro': 'เลือกสาขา ปี และเทอม แล้วติ๊กวิชาที่ลงเรียน ระบบใส่รหัส ชื่อวิชา หน่วยกิต และวันสอบให้เอง',
   'plan.pick': 'สาขา ปี เทอม', 'plan.pickPh': 'เลือกสาขา เช่น บัญชี ปี 1 เทอม 2', 'plan.label': '{m} ปี {y} เทอม {t}',
@@ -5591,67 +5577,106 @@ function isFall2569(c, state) {
 }
 /* ===== Reg Chula schedules (synced daily into Supabase by the reg-sync job; public data only) ===== */
 var RegData = (function () {
-  var map = {}, asked = {}, lastSig = '', retry = null;
+  var map = {}, checked = {}, asked = {}, pending = {}, clientRef;
+  var refreshMs = 10 * 60e3, retryMs = 60e3, requestMs = 24 * 60 * 60e3;
   function ctx(c, state) {
     var sem = state.semesters.find(function (x) { return x.id === c.semesterId; }); if (!sem) return null;
     var y = state.years.find(function (x) { return x.id === sem.yearId; });
-    var m = String(sem.kind || '').match(/^s([123])$/), code = String(c.code || '').trim().split('.')[0];
-    if (!isCU(state) || !y || !m || !/^\d{7}$/.test(code) || !/^25\d\d$/.test(String(y.academic || ''))) return null;
-    return { year: String(y.academic), term: m[1], code: code };
+    var term = {s1:'1',s2:'2',summer:'3'}[sem.kind], code = String(c.code || '').trim().split('.')[0];
+    if (!isCU(state) || !y || !term || !/^\d{7}$/.test(code) || !/^25\d\d$/.test(String(y.academic || ''))) return null;
+    return { year: String(y.academic), term: term, code: code };
   }
   function get(c, state) { var x = ctx(c, state); return x ? map[x.year + '|' + x.term + '|' + x.code] || null : null; }
   function refresh(state) {
     var client = S.web && S.web.client;
-    if (!client || !state || !Array.isArray(state.courses)) return;
-    var groups = {};
-    state.courses.forEach(function (c) { var x = ctx(c, state); if (!x) return; var g = x.year + '|' + x.term; (groups[g] = groups[g] || []); if (groups[g].indexOf(x.code) < 0) groups[g].push(x.code); });
-    var sig = JSON.stringify(groups); if (sig === lastSig) return; lastSig = sig;
+    if (!client || !state || !isCU(state) || document.hidden) return;
+    if (client !== clientRef) {
+      clientRef = client; checked = {}; asked = {}; pending = {};
+    }
+    var groups = {}, now = Date.now();
+    state.courses.forEach(function (c) {
+      var x = ctx(c, state); if (!x) return;
+      var g = x.year + '|' + x.term, key = g + '|' + x.code;
+      if (pending[key] || checked[key] > now) return;
+      (groups[g] = groups[g] || new Set()).add(x.code);
+    });
     Object.keys(groups).forEach(function (g) {
-      var p = g.split('|'), codes = groups[g];
-      Promise.resolve(client.rpc('gs_reg_offerings', { p_year: p[0], p_term: p[1], p_codes: codes })).then(function (r) {
-        if (!r || r.error || !Array.isArray(r.data)) return;
-        var have = {};
-        r.data.forEach(function (o) { map[o.academic_year + '|' + o.term + '|' + o.course_no] = o; have[o.course_no] = 1; });
-        // ask the sync job to pick up courses it doesn't have yet (a student may add any course)
-        var missing = codes.filter(function (cd) { return !have[cd] && !asked[g + '|' + cd]; });
-        missing.forEach(function (cd) { asked[g + '|' + cd] = 1; });
-        if (missing.length) client.rpc('gs_reg_request', { p_year: p[0], p_term: p[1], p_codes: missing.slice(0, 20) }).then(function () {}, function () {});
-        // the sync job reads Reg every 15 minutes: look again later for courses it didn't have yet
-        if (codes.some(function (cd) { return !have[cd]; }) && !retry) retry = setTimeout(function () { retry = null; lastSig = ''; if (S.state) refresh(S.state); }, 10 * 60e3);
-        if (r.data.length) { upgradeNames(r.data); emit(); }
-      }, function () { /* offline: the site works without Reg data */ });
+      var parts = g.split('|'), all = Array.from(groups[g]);
+      for (var i = 0; i < all.length; i += 60) read(g, parts, all.slice(i, i + 60));
     });
-  }
-  // Courses added from a study plan carry Reg's short name ("Intmd Acctg"); once Reg's full name is known, use it.
-  function upgradeNames(rows) {
-    var st = S.state; if (!st) return;
-    var key = function (v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
-    var fixes = [];
-    st.courses.forEach(function (c) {
-      var x = ctx(c, st), o = x && map[x.year + '|' + x.term + '|' + x.code];
-      if (!o || !o.name_en || !o.abbr_name) return;
-      var nm = splitCourseSection(c.name).name;
-      if (key(nm) === key(o.abbr_name) && key(nm) !== key(o.name_en)) fixes.push({ id: c.id, name: niceName(o.name_en) });
-    });
-    if (fixes.length) update(function (d) { fixes.forEach(function (f) { var c = d.courses.find(function (y) { return y.id === f.id; }); if (c) c.name = f.name; }); });
+    async function read(group, parts, codes) {
+      var keyFor = function (code) { return group + '|' + code; };
+      codes.forEach(function (code) { pending[keyFor(code)] = true; });
+      var args = {p_year:parts[0], p_term:parts[1], p_codes:codes};
+      try {
+        var result = await client.rpc('gs_reg_offerings', args);
+        if (client !== clientRef) return;
+        if (!result || result.error || !Array.isArray(result.data)) throw new Error('Reg lookup failed');
+        var rows = {};
+        result.data.forEach(function (o) {
+          if (o && o.program === 'S' && o.academic_year === args.p_year && o.term === args.p_term && codes.includes(o.course_no)) rows[o.course_no] = o;
+        });
+        var changed = false, missing = [];
+        codes.forEach(function (code) {
+          var key = keyFor(code), row = rows[code];
+          checked[key] = Date.now() + refreshMs;
+          if (JSON.stringify(map[key]) !== JSON.stringify(row)) {
+            if (row) map[key] = row; else delete map[key];
+            changed = true;
+          }
+          if (!row && !(asked[key] > Date.now())) missing.push(code);
+        });
+        if (changed && isCU(S.state)) emit();
+        if (!isCU(S.state)) return;
+        for (var i = 0; i < missing.length && client === clientRef && isCU(S.state); i += 20) {
+          var batch = missing.slice(i, i + 20);
+          var request = await Promise.resolve(client.rpc('gs_reg_request', Object.assign({}, args, {p_codes:batch}))).catch(function () { return null; });
+          if (client !== clientRef) return;
+          if (request && !request.error) batch.forEach(function (code) { asked[keyFor(code)] = Date.now() + requestMs; });
+        }
+      } catch (e) {
+        // Keep the last verified row when a read fails, and retry on the next tick.
+        if (client === clientRef) codes.forEach(function (code) { checked[keyFor(code)] = Date.now() + retryMs; });
+      } finally {
+        if (client === clientRef) codes.forEach(function (code) { delete pending[keyFor(code)]; });
+      }
+    }
   }
   function exams(c, state) {
     var o = get(c, state); if (!o) return null;
-    var f = function (e) { return e && e.date ? { date: e.date, time: e.start && e.end ? e.start + '-' + e.end : '', source: 'reg' } : null; };
-    var mid = f(o.midterm), fin = f(o.final);
-    return mid || fin ? { mid: mid, fin: fin, source: 'reg', fetched: o.fetched_at } : null;
+    var sections = Array.isArray(o.sections) ? o.sections : [];
+    var selected = sectionOf(c), match = section(c,state);
+    function read(field) {
+      var has = function (row) { return Object.prototype.hasOwnProperty.call(row,field); };
+      var value = match && has(match) ? match[field] : o[field];
+      if (!selected && sections.length) {
+        var values = sections.map(function (row) { return has(row) ? row[field] : o[field]; });
+        value = values[0];
+        if (values.some(function (v) { return JSON.stringify(v) !== JSON.stringify(value); }))
+          return {status:'section',source:'reg'};
+      }
+      if (selected && !match) return {status:'section',source:'reg'};
+      if (!value || !validExamDate(value.date)) return {status:'tba',source:'reg'};
+      var time = value.start && value.end ? value.start + '-' + value.end : '';
+      return {date:value.date,time:parseTimeRange(time)?time:'',source:'reg'};
+    }
+    return {mid:read('midterm'),fin:read('final')};
   }
   function section(c, state) {
     var o = get(c, state), sec = sectionOf(c);
     if (!o || !sec) return null;
-    return (o.sections || []).find(function (x) { return /^\d+$/.test(String(x.sec).trim()) && String(parseInt(x.sec,10)) === String(sec); }) || null;
+    return (Array.isArray(o.sections) ? o.sections : []).find(function (x) { return /^\d+$/.test(String(x.sec).trim()) && String(parseInt(x.sec,10)) === String(sec); }) || null;
   }
   return { refresh: refresh, get: get, exams: exams, section: section };
 })();
-subscribe(function () { if (S.ready && S.state) RegData.refresh(S.state); });
+function refreshRegSchedules() { if (S.ready && S.state) RegData.refresh(S.state); }
+subscribe(refreshRegSchedules);
+setInterval(refreshRegSchedules, 60000);
+document.addEventListener('visibilitychange',refreshRegSchedules);
+window.addEventListener('online',refreshRegSchedules);
 var DAY_TH = { MO: 'จ.', TU: 'อ.', WE: 'พ.', TH: 'พฤ.', FR: 'ศ.', SA: 'ส.', SU: 'อา.' };
 function regSectionText(sec) {
-  var parts = sec.classes.map(function (k) {
+  var parts = (sec.classes || []).map(function (k) {
     var day = k.day ? (LANG === 'th' ? DAY_TH[k.day] || k.day : k.day) : '';
     var time = /\d/.test(k.start || '') ? k.start + '–' + k.end : '';
     var place = [k.building, k.room].filter(Boolean).join(' ');
@@ -5666,7 +5691,7 @@ function minToHm(n) { return Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2)
 function hmToMin(v) { var m = String(v || '').match(/^(\d{1,2})[:.](\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
 function timetableFor(state, semId) {
   var courses = state.courses.filter(function (c) { return c.semesterId === semId && !c.finalGrade; });
-  var slots = [], noData = [], noSec = [], clashes = [], examClashes = [];
+  var slots = [], noData = [], noSec = [], clashes = [];
   courses.forEach(function (c) {
     if (!RegData.get(c, state)) { if (/^\d{7}/.test(String(c.code || ''))) noData.push(c); return; }
     var sec = RegData.section(c, state);
@@ -5685,24 +5710,21 @@ function timetableFor(state, semId) {
       if (y.day === x.day && y.c.id !== x.c.id && y.a < x.b && x.a < y.b) { x.clash = y.clash = true; clashes.push([x, y, Math.max(x.a, y.a), Math.min(x.b, y.b)]); }
     });
   });
-  // exams on the same day whose times overlap (or a day with no times known for both)
-  var ex = [];
-  courses.forEach(function (c) {
-    var e = examsFor(c, state) || {};
-    [['mid', 'midterm'], ['fin', 'final']].forEach(function (k) {
-      var x = e[k[0]];
-      if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.date || '')) return;
-      var r = parseTimeRange(x.time);
-      ex.push({ c: c, kind: k[1], date: x.date, a: r ? r[0][0] * 60 + r[0][1] : null, b: r ? r[1][0] * 60 + r[1][1] : null, time: x.time || '' });
+  return { slots: slots, noData: noData, noSec: noSec, clashes: clashes, count: courses.length };
+}
+function examConflicts(events) {
+  var conflicts = [];
+  events.forEach(function (x,i) {
+    var a = parseTimeRange(x.examInfo.time);
+    if (!a || x.completed) return;
+    events.slice(i+1).forEach(function (y) {
+      if (y.a.due !== x.a.due || y.c.id === x.c.id || y.completed) return;
+      var b = parseTimeRange(y.examInfo.time);
+      var minutes = function (hm) { return hm[0]*60+hm[1]; };
+      if (b && minutes(a[0]) < minutes(b[1]) && minutes(b[0]) < minutes(a[1])) conflicts.push([x,y]);
     });
   });
-  ex.forEach(function (x, i) {
-    ex.slice(i + 1).forEach(function (y) {
-      if (x.date !== y.date || x.c.id === y.c.id || x.a === null || y.a === null) return;
-      if (y.a < x.b && x.a < y.b) examClashes.push([x, y]);
-    });
-  });
-  return { slots: slots, noData: noData, noSec: noSec, clashes: clashes, examClashes: examClashes, count: courses.length };
+  return conflicts;
 }
 function ttDay(d) { return LANG === 'th' ? DAY_TH[d] : TT_DAY_EN[d]; }
 function WeekTimetable(p) {
@@ -5715,8 +5737,6 @@ function WeekTimetable(p) {
     <div className="section-head"><h2 id="tt-h">${t('tt.title')}</h2><span className="tiny muted">${t('tt.source')}</span></div>
     ${tt.clashes.length > 0 && html`<${Banner} kind="bad">${t('tt.clash', { list: tt.clashes.map(function (q) {
       return short(q[0].c) + ' × ' + short(q[1].c) + ' (' + ttDay(q[0].day) + ' ' + minToHm(q[2]) + '–' + minToHm(q[3]) + ')'; }).join('; ') })}<//>`}
-    ${tt.examClashes.length > 0 && html`<${Banner} kind="bad">${t('tt.examClash', { list: tt.examClashes.map(function (q) {
-      return short(q[0].c) + ' × ' + short(q[1].c) + ' (' + fmtDate(q[0].date, true) + ')'; }).join('; ') })}<//>`}
     ${days.length > 0 && html`<div className="tt-days">${days.map(function (d) {
       return html`<div key=${d} className="tt-day"><div className="tt-day-name">${ttDay(d)}</div><div className="tt-list">
         ${tt.slots.filter(function (x) { return x.day === d; }).map(function (x, i) {
@@ -5732,22 +5752,34 @@ function WeekTimetable(p) {
   </section>`;
 }
 
-function examsFor(c, state) {
-  // Explicitly entered course dates may still be used for this saved enrollment.
-  // Legacy built-in dates keyed only by course code must never leak across Secs.
-  // Dates the student entered for their own section come first, then the shared course database.
-  var entered=c && c.exams;
-  if(entered && (entered.source==='manual' || [entered.mid,entered.fin].some(function(x){return x && (x.source==='manual' || x.source==='user');})))return entered;
-  // Then a Sec-exact record from the course database (it can include the exam room), then Reg Chula's
-  // official schedule, then dates that every Sec shares.
-  if(!isCU(state))return null; // TU historical reference rows must not auto-populate a calendar.
-  var shared=SharedCatalog.examsFor(c,state);
-  if(shared && !shared.allSecs)return shared;
-  var reg=RegData.exams(c,state);
-  if(reg)return reg;
-  return shared||null;
+function validExamDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
+  var date = new Date(value + 'T00:00:00Z');
+  return !isNaN(date) && date.toISOString().slice(0,10) === value;
 }
-
+function manualExam(c, round) {
+  var entered = c && c.exams, entry = entered && entered[round];
+  if (!entry) return null;
+  if (entry.source === 'manual' || entry.source === 'user' ||
+      (!entry.source && ['manual','user'].includes(entered.source))) {
+    return Object.assign({},entry,{source:'manual'});
+  }
+  return null;
+}
+function examsFor(c, state) {
+  var auto = isCU(state) && (RegData.exams(c,state) || SharedCatalog.examsFor(c,state)) || {};
+  var mid = manualExam(c,'mid') || auto.mid;
+  var fin = manualExam(c,'fin') || auto.fin;
+  return mid || fin ? {mid:mid,fin:fin} : null;
+}
+// Older records can have a user-entered date on an assessment instead of an exam.
+function examWithAssessment(exam, rows, round) {
+  if (exam && validExamDate(exam.date)) return exam;
+  var type = round === 'mid' ? 'midterm' : 'final';
+  var dates = rows.filter(function (a) { return a.type === type && validExamDate(a.due); });
+  var assessment = dates.find(function (a) { return !C.isGraded(a); }) || dates[0];
+  return assessment ? {date:assessment.due,source:'user'} : exam;
+}
 // S/U (pass/fail) courses only need the pass mark: that is a fixed criterion, never relative grading.
 function isSUCourse(c) {
   if (!c) return false;
@@ -5941,7 +5973,7 @@ function examEnded(e, now) {
   if(e.date<today)return true;
   if(e.date>today)return false;
   var range=parseTimeRange(e.time);
-  if(!range||range.some(function(h){return h[0]>23||h[1]>59;})||range[1][0]*60+range[1][1]<=range[0][0]*60+range[0][1])return false;
+  if(!range)return false;
   return local.getUTCHours()*60+local.getUTCMinutes()>=range[1][0]*60+range[1][1];
 }
 function examCompleted(c,state,k,e) {
@@ -5982,7 +6014,9 @@ function icsFold(line) {
 // "13:00-16:00" / "8.30 – 10.30" → [[13,0],[16,0]]
 function parseTimeRange(txt) {
   var m = String(txt || '').match(/(\d{1,2})[:.](\d{2})\s*(?:-|–|—|to|ถึง)\s*(\d{1,2})[:.](\d{2})/);
-  return m ? [[+m[1], +m[2]], [+m[3], +m[4]]] : null;
+  if (!m || +m[1] > 23 || +m[2] > 59 || +m[3] > 23 || +m[4] > 59 ||
+      +m[1]*60 + +m[2] >= +m[3]*60 + +m[4]) return null;
+  return [[+m[1], +m[2]], [+m[3], +m[4]]];
 }
 // Bangkok local time (UTC+7, no daylight saving) → UTC stamp
 function icsUTC(date, hm) {
@@ -6001,7 +6035,7 @@ function calendarEvents(state, semId, personal) {
     var title = courseDisplayTitle(c), ex = displayExamsFor(c, state, personal) || {}, have = {};
     [['mid', 'midterm'], ['fin', 'final']].forEach(function (k) {
       var e = ex[k[0]];
-      if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) return;
+      if (!e || !validExamDate(e.date)) return;
       have[k[1]] = true;
       if(examCompleted(c,state,k[0],e))return;
       ev.push({ uid: 'exam-' + k[0] + '-' + c.id, date: e.date, time: parseTimeRange(e.time), exam: true,
@@ -6041,15 +6075,15 @@ function downloadICS(state, semId, personal) {
   toast(t('ics.done', { n: ev.length }));
 }
 function examText(e) {
-  if (!e || !e.date) return t('exam.tbd');
+  if (!e || !validExamDate(e.date)) return t(e && e.status === 'section' ? 'exam.section' : 'exam.tbd');
   return fmtDate(e.date, true) + (e.time ? ' ' + e.time : '') + (e.location ? ' · ' + t('exam.room', { r: e.location }) : '') + (examEnded(e) ? ' ' + t('exam.done') : '');
 }
 // skipMid: the midterm is already graded and its date was never recorded, so "to be announced" would mislead
 function examLine(ex, skipMid) {
   if (!ex) return null;
   return html`<span className="exam-lines" role="group" aria-label=${LANG === 'th' ? 'กำหนดการสอบ' : 'Exam schedule'}>
-    ${!(skipMid && !(ex.mid && ex.mid.date)) && html`<span className="exam-entry"><span className="exam-entry-icon" aria-hidden="true"><${Icon} n="calendar" s=${13} /></span><span className="exam-entry-text">${t('exam.mid', { d: examText(ex.mid) })}</span></span>`}
-    <span className="exam-entry"><span className="exam-entry-icon" aria-hidden="true"><${Icon} n="calendar" s=${13} /></span><span className="exam-entry-text">${t('exam.fin', { d: examText(ex.fin) })}</span></span>
+    ${!(skipMid && !(ex.mid && ex.mid.date)) && html`<span className="exam-entry"><span className="exam-entry-icon" aria-hidden="true"><${Icon} n="calendar" s=${13} /></span><span className="exam-entry-text">${t('exam.mid', { d: examText(ex.mid) })}${ex.mid && html`<small className="muted"> · ${examSourceText(ex.mid)}</small>`}</span></span>`}
+    <span className="exam-entry"><span className="exam-entry-icon" aria-hidden="true"><${Icon} n="calendar" s=${13} /></span><span className="exam-entry-text">${t('exam.fin', { d: examText(ex.fin) })}${ex.fin && html`<small className="muted"> · ${examSourceText(ex.fin)}</small>`}</span></span>
   </span>`;
 }
 
@@ -6209,8 +6243,6 @@ function addFromCatalog(d, semId, codes, sections) {
     var cat = CATALOG.get(code);
     r.courses.forEach(function(c) {
       // No generic exam dates: verified exact-year/term/Sec only.
-      var exact = SharedCatalog.examsFor(c,d);
-      if (exact && !c.exams) c.exams = exact;
       if (cat && cat.ge && (!c.kind || c.kind === 'required') && r.added) { c.kind = 'gened'; Store.placeCourse(d,c.id); }
     });
   });
@@ -6631,13 +6663,13 @@ function goalLine(c, state, sum) {
 function nextExamOf(ex,c,state) {
   ex=ex||{};
   var list=[{k:'mid',e:ex.mid},{k:'fin',e:ex.fin}];
-  var soon=list.filter(function(x){return x.e&&x.e.date&&daysUntil(x.e.date)!==null&&!examCompleted(c,state,x.k,x.e);}).sort(function(a,b){return a.e.date.localeCompare(b.e.date);});
+  var soon=list.filter(function(x){return x.e&&validExamDate(x.e.date)&&!examCompleted(c,state,x.k,x.e);}).sort(function(a,b){return a.e.date.localeCompare(b.e.date)||String(a.e.time||'').localeCompare(String(b.e.time||''));});
   if(soon.length)return soon[0];
-  if((!ex.fin||!ex.fin.date)&&!examCompleted(c,state,'fin',ex.fin))return {k:'fin',e:null};
+  if((!ex.fin||!ex.fin.date)&&!examCompleted(c,state,'fin',ex.fin))return {k:'fin',e:ex.fin};
   return null;
 }
 function nextExamText(x) {
-  if (!x.e || !x.e.date) return t('exam.' + x.k, { d: t('exam.tbd') });
+  if (!x.e || !validExamDate(x.e.date)) return t('exam.' + x.k, { d: examText(x.e) });
   var d = daysUntil(x.e.date);
   return t('exam.' + x.k, { d: fmtDate(x.e.date) + (x.e.time ? ' ' + x.e.time : '') }) + (x.e.location ? ' · ' + x.e.location : '') +
     ' · ' + (d === 0 ? t('today') : t('inDays', { n: d }));
@@ -7070,16 +7102,24 @@ function usePersonalExams(state){
   return email ? result&&result.key===key?result:{status:'loading',byId:{}} : {status:'guest',byId:{}};
 }
 function displayExamsFor(c,state,personal){
-  var base=examsFor(c,state)||{}, match=personal&&personal.byId[c.id];
-  if(match&&!match.ambiguous)return Object.assign({},base,{fin:match});
-  if(match&&match.ambiguous)return Object.assign({},base,{fin:Object.assign({},base.fin||{},{location:'',source:'ambiguous-notice'})});
-  return examsFor(c,state);
+  var base=examsFor(c,state)||{}, match=isCU(state)&&personal&&personal.byId[c.id];
+  if(!manualExam(c,'fin') && match) {
+    base.fin=match.ambiguous?Object.assign({},base.fin,{location:'',source:'ambiguous-notice'}):match;
+  }
+  var rows=state.assessments.filter(function (a) { return a.courseId === c.id; });
+  var mid=examWithAssessment(base.mid,rows,'mid'), fin=examWithAssessment(base.fin,rows,'fin');
+  return mid || fin ? {mid:mid,fin:fin} : null;
+}
+function examSourceText(e) {
+  var labels = {'personal-notice':'examroom.personal','ambiguous-notice':'examroom.ambiguous',
+    reg:'exam.srcReg', manual:'exam.srcUser', user:'exam.srcUser', 'shared-verified':'exam.srcSec'};
+  return t(labels[e && e.source] || 'examroom.general');
 }
 function examEventDetail(x){
   if(!x.exam)return null;
   var e=x.examInfo||{};
   return html`<div className="exam-event-detail"><span>${e.time||t('examroom.timeUnknown')}</span><span> · ${e.location?t('exam.room',{r:e.location}):t('examroom.roomUnknown')}</span>
-    <span className="exam-event-source">${t(e.source==='personal-notice'?'examroom.personal':e.source==='ambiguous-notice'?'examroom.ambiguous':'examroom.general')}</span></div>`;
+    <span className="exam-event-source">${examSourceText(e)}</span></div>`;
 }
 function ExamCalendarPanel(p) {
   var exams = p.events.filter(function(x){ return (x.a.type === 'midterm' || x.a.type === 'final') && x.a.due && /^\d{4}-\d{2}-\d{2}$/.test(String(x.a.due)); });
@@ -7260,17 +7300,15 @@ function Dashboard(p) {
     if(c.finalGrade)return;
     var ex=displayExamsFor(c,state,personal)||{};
     [['mid','midterm'],['fin','final']].forEach(function(k){
-      var related=items.filter(function(a){return a.courseId===c.id&&a.type===k[1];});
-      var assessment=related.find(function(a){return a.due&&!C.isGraded(a);})||related.find(function(a){return a.due;});
-      var e=ex[k[0]]||{};
-      var date=e.date||(assessment&&assessment.due);
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return;
+      var e=ex[k[0]]||{}, date=e.date;
+      if(!validExamDate(date))return;
       examEvents.push({a:{id:'ex-'+c.id+k[0],type:k[1],name:'',due:date},d:daysUntil(date),c:c,exam:true,examInfo:e,
         completed:examCompleted(c,state,k[0],Object.assign({},e,{date:date}))});
     });
   });
   function eventOrder(x,y){return x.a.due.localeCompare(y.a.due)||String(x.examInfo&&x.examInfo.time||'').localeCompare(String(y.examInfo&&y.examInfo.time||''));}
   examEvents.sort(eventOrder);
+  var conflicts=examConflicts(examEvents);
   var upcoming=items.filter(function(a){return a.type!=='midterm'&&a.type!=='final'&&!C.isGraded(a)&&a.due;})
     .map(function(a){return {a:a,d:daysUntil(a.due),c:courses.find(function(c){return c.id===a.courseId;})};})
     .filter(function(x){return x.c&&!x.c.finalGrade&&x.d!==null&&x.d>=-14;})
@@ -7355,6 +7393,9 @@ function Dashboard(p) {
           ${semPlanButton(state, cur)}
           <button className="btn primary" onClick=${function () { openModal('course', { semesterId: cur.id }); }}><${Icon} n="plus" />${t('addCourse')}</button></div>`}
     </div>
+    ${conflicts.length > 0 && html`<div data-testid="exam-conflicts"><${Banner} kind="bad">${t('tt.examClash', { list: conflicts.map(function (pair) {
+      return upcomingCourseTitle(pair[0].c) + ' × ' + upcomingCourseTitle(pair[1].c) + ' (' + fmtDate(pair[0].a.due,true) + ')';
+    }).join(' · ') })}<//></div>`}
     <${WeekTimetable} state=${state} semId=${cur.id} />
     <div className="section card pad">
       <div className="section-head"><h2>${t('gpaTrend')}</h2><a className="btn ghost sm" href="#gpa">${t('nav.gpa')}</a></div>
@@ -7929,9 +7970,7 @@ function CourseDetail(p) {
         </div>
         ${displayExamsFor(c, state, personal) && html`<div className="exam-detail small">
           ${examLine(displayExamsFor(c, state, personal), state.assessments.some(function (a) { return a.courseId === c.id && a.type === 'midterm' && C.isGraded(a); }))}
-          ${(function () { var ex = displayExamsFor(c, state, personal), e = ex && (ex.fin || ex.mid), src = (e && e.source) || (ex && ex.source) || '';
-            var note = src === 'personal-notice' ? t('examroom.personal') : src === 'ambiguous-notice' ? t('examroom.ambiguous') : src === 'reg' ? t('exam.srcReg') : src === 'user' || src === 'manual' ? t('exam.srcUser') : src === 'shared-all-secs' ? t('exam.srcAllSecs') : src === 'shared-verified' ? t('exam.srcSec') : src === 'syllabus' ? t('courseInfo.syllabusDates') : t('exam.calendarNote');
-            return html`<span className="exam-detail-note tiny muted">${note}</span>`; })()}</div>`}
+        </div>`}
         ${(function () { var sec = RegData.section(c, state); if (!sec) return null;
           return html`<div className="small muted reg-sec">${t('reg.secLine', { s: sec.sec, w: regSectionText(sec) })}${sec.teachers && sec.teachers.length ? ' · ' + t('reg.teachers', { t: sec.teachers.join(', ') }) : ''}</div>`; })()}
         <div className="row wrap" style=${{ marginTop: 12 }}>
@@ -8513,7 +8552,7 @@ function CourseModal(p) {
         normMethod: f.normMethod || 'unknown', normMean: toNum(f.normMean), normStdDev: toNum(f.normStdDev),
         gradingNotes: String(f.gradingNotes || '').trim(), gradingSource: String(f.gradingSource || '').trim() };
       var sectionChanged = !!c && sectionOf(c) !== data.section;
-      if (sectionChanged) { data.examCompleted = {}; data.normFloors = {}; data.classSnapshot = {}; data.advancedPolicy = {}; data.gradingEvidence = ''; data.gradingMode = 'unknown'; data.customGrades = null; data.scaleId = d.settings.defaultScaleId; data.gradingSource = ''; data.exams = null; }
+      if (sectionChanged) { data.examCompleted = {}; data.normFloors = {}; data.classSnapshot = {}; data.advancedPolicy = {}; data.gradingEvidence = ''; data.gradingMode = 'unknown'; data.customGrades = null; data.scaleId = d.settings.defaultScaleId; data.gradingSource = ''; }
       if ((!c && data.code) || sectionChanged) {
         var verifiedRule = SharedCatalog.verifiedPolicyTemplate(data, d);
         if (verifiedRule) {
@@ -8528,15 +8567,10 @@ function CourseModal(p) {
         if(sectionChanged) {
           var ownTemplate=SharedCatalog.toScan(data.code,d,sid,data.section);
           if(ownTemplate && (ownTemplate.grading || ownTemplate.assessments.length)) Scan.apply(d,sid,[ownTemplate],null);
-          var current=d.courses.find(function(x){return x.id===c.id;});
-          var ownExams=SharedCatalog.examsFor(current,d);
-          current.exams=ownExams||null;
         }
       }
       else {
         var cat = CATALOG.get(data.code);
-        var exactExams = SharedCatalog.examsFor(data, d);
-        if (exactExams) data.exams = exactExams;
         d.courses.push(Object.assign({ id: newId }, data));
         // A course picked from the list brings its grading criteria and assessments.
         if (cat && data.code) {
@@ -10090,7 +10124,7 @@ function makeScoreSnapshot(email, state) {
     var mode = gradingModeFor(c);
     var summary = Calc.courseSummary(c, state);
     var grade = Calc.courseGrade(c, state, summary);
-    var exams = examsFor(c, state) || {};
+    var exams = displayExamsFor(c, state, null) || {};
     var base = {
       id: String(c.id || ''), code: String(c.code || ''),
       name: String(c.name || ''), academicYear: String(year.academic || ''),
@@ -10103,7 +10137,7 @@ function makeScoreSnapshot(email, state) {
     var ruleSource = mode === 'norm' ? 'relative-no-cutoff' :
       (mode === 'criterion' ? (c.customGrades && c.customGrades.length ? 'custom' : 'scale-default') : 'unknown-no-cutoff');
     Object.assign(base, {
-      university: (state.settings && state.settings.university) || '',
+      university: uniOf(state),
       yearId: semester.yearId || '', semesterId: c.semesterId || '',
       instructor: c.instructor || '', kind: c.kind || 'required',
       gradingMode: mode, scaleName: scale.name || '', ruleSource: ruleSource,

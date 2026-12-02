@@ -103,7 +103,13 @@ async function run(browser, lang, width) {
   const errors = [], overflow = [];
   const ctx = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await ctx.newPage();
-  await page.addInitScript(([d]) => { window.__D = d; localStorage.removeItem('gradespace.email'); localStorage.removeItem('gradespace.mode'); }, [state]);
+  await page.addInitScript(([d]) => {
+    // Exercise personalized rooms against an imported reference. Manual precedence is covered separately.
+    const economics=d.courses.find(c=>c.id==='c-imp009');
+    if(economics?.exams?.fin){economics.exams.source='reference';economics.exams.fin.source='reference';}
+    window.__D = d;
+    localStorage.removeItem('gradespace.email'); localStorage.removeItem('gradespace.mode');
+  }, [state]);
   await page.route('**/*', (route) => {
     const u = route.request().url();
     if (u.startsWith('file:') || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
@@ -822,8 +828,149 @@ async function runNewCampusWithGuest(browser, requested) {
   return errors.length;
 }
 
+async function runExamSchedules(browser, lang, width, theme) {
+  const ctx = await browser.newContext({viewport:{width,height:900}});
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const fixture = structuredClone(state);
+  fixture.years = [{id:'exam-year',level:1,academic:'2569'},{id:'older-year',level:2,academic:'2568'}];
+  fixture.semesters = [
+    {id:'exam-term',yearId:'exam-year',kind:'s2'},
+    {id:'exam-summer',yearId:'exam-year',kind:'summer'},
+    {id:'older-term',yearId:'older-year',kind:'s2'},
+  ];
+  Object.assign(fixture.settings,{currentSemesterId:'exam-term',institution:'cu',theme,lang});
+  fixture.courses = [
+    {id:'exam-reg',name:'Registrar exam',code:'2301115',section:'01',
+      exams:{mid:{date:'2026-12-05',time:'09:00-10:00',source:'manual'}}},
+    {id:'exam-other',name:'Overlap exam',code:'0299003',section:'71'},
+    {id:'exam-unknown',name:'Unknown section exam',code:'0299004'},
+    {id:'exam-wrong-section',name:'Missing section exam',code:'0299004',section:'99'},
+    {id:'exam-summer-course',name:'Summer exam',code:'2301115',section:'1',semesterId:'exam-summer'},
+    {id:'exam-older',name:'Previous year exam',code:'2301115',section:'1',semesterId:'older-term'}
+  ].map(c=>({semesterId:'exam-term',credits:3,scaleId:'scale-th',...c}));
+  fixture.categories = [];
+  fixture.assessments = [];
+  const oldFinal = {date:'2026-12-06',start:'13:00',end:'16:00'};
+  const newFinal = {date:'2026-12-07',start:'15:00',end:'17:00'};
+  const official = (course_no, final, sections) => ({program:'S',academic_year:'2569',term:'2',course_no,midterm:null,final,sections});
+  const initial = [official('2301115',oldFinal,[{sec:'1'}]),
+    official('0299003',{date:'2026-12-06',start:'14:00',end:'15:00'},[{sec:'71'}]),
+    official('0299004',null,[{sec:'71',final:oldFinal},{sec:'72',final:null}])];
+  const sheet = {ok:true,schemaVersion:1,'Course Catalog':[],'Grading Policies':[],'Grade Cutoffs':[],Assessments:[],'Study Plans':[],
+    'Course Offerings':['Midterm','Final'].map((round,i)=>({
+      'Review status':'Verified','Academic year (BE)':'2569',Term:'2', 'Course code':i?'2301115':'0299003',
+      Sec:i?'1':'71', [round+' date (ISO)']:'2026-12-31',[round+' start']:'10:00',[round+' end']:'11:00','Exam location':'STALE ROOM'
+    }))};
+  await page.clock.install({time: new Date('2026-12-02T05:00:00Z')});
+  await page.addInitScript(({d,locale,rows})=>{
+    window.__D=d; window.__offerings=rows; window.__offeringCalls=[];
+    localStorage.setItem('gradespace.th-default-v1','1');
+    localStorage.setItem('gradespace.lang',locale);
+    const create=URL.createObjectURL.bind(URL);
+    URL.createObjectURL=blob=>{
+      if(blob.type.startsWith('text/calendar'))blob.text().then(value=>window.__examCalendar=value);
+      return create(blob);
+    };
+  },{d:fixture,locale:lang,rows:initial});
+  const stub=FAKE_SUPABASE.replace("if(fn==='gs_reg_offerings'||fn==='gs_gened_list')",`
+    if(fn==='gs_reg_offerings'){
+      window.__offeringCalls.push(args);
+      if(window.__offline)return {data:null,error:{message:'offline'}};
+      return {data:window.__offerings.filter(r=>r.academic_year===args.p_year&&r.term===args.p_term&&args.p_codes.includes(r.course_no)),error:null};
+    }
+    if(fn==='gs_gened_list')`);
+  const isSnapshot=request=>request.url().startsWith('https://script.google.com/')&&new URLSearchParams(request.postData()).get('action')==='sync';
+  const readSnapshot=request=>JSON.parse(new URLSearchParams(request.postData()).get('payload'));
+  let snapshotCount=0;
+  page.on('request',request=>{if(isSnapshot(request))snapshotCount++;});
+  await page.route('**/*',route=>{
+    const url=route.request().url();
+    if(/^(file|data|blob):/.test(url))return route.continue();
+    if(url.startsWith('https://script.google.com/')&&route.request().method()==='POST')return route.fulfill({body:'{}'});
+    for(const [key,path] of Object.entries(LIBS))if(url.includes(key))return route.fulfill({path,contentType:'application/javascript'});
+    if(url.includes('supabase.js'))return route.fulfill({body:stub,contentType:'application/javascript'});
+    if(url.includes('callback=GradeSpaceSharedCatalogReady'))return route.fulfill({body:'GradeSpaceSharedCatalogReady('+JSON.stringify(sheet)+')',contentType:'application/javascript'});
+    return route.abort();
+  });
+  try {
+    await page.goto(PAGE);
+    await page.locator('#au-e').fill('test@example.com');
+    const initialSnapshot=page.waitForRequest(isSnapshot);
+    await page.locator('#au-e').press('Enter');
+    await page.getByTestId('exam-conflicts').waitFor();
+    await page.clock.runFor(2000);
+    const initialRow=readSnapshot(await initialSnapshot).courses.find(c=>c.id==='exam-reg');
+    if(initialRow?.finalDate!=='2026-12-06')errors.push('initial snapshot omitted official date');
+    if(lang==='en'&&await page.evaluate(()=>document.documentElement.lang)!=='en'){
+      if(width<768){
+        await page.locator('.bottomnav a[href="#me"]').click();
+        await page.locator('.me-page').getByRole('button',{name:'EN',exact:true}).click();
+        await page.evaluate(()=>location.hash='dashboard');
+      }else await page.getByTestId('topbar-display').getByRole('button',{name:'EN',exact:true}).click();
+    }
+    await page.waitForFunction(l=>document.documentElement.lang===l,lang);
+    await page.clock.runFor(2000);
+    if(await page.evaluate(()=>document.documentElement.dataset.theme)!==theme) {
+      const actual=await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme);
+      if(actual!==theme)errors.push('wrong theme '+actual);
+    }
+    await page.waitForFunction(()=>window.__offeringCalls.some(x=>x.p_term==='3')&&window.__offeringCalls.some(x=>x.p_year==='2568'));
+    const card=page.locator('[data-course-id="exam-reg"] .ccard-exam-slot');
+    if(!(await card.textContent()).includes('09:00-10:00'))errors.push('card omitted manual date');
+    await page.evaluate(()=>location.hash='course-exam-reg');
+    const details=page.locator('.exam-detail');
+    await details.getByText(/13:00-16:00/).waitFor();
+    if(!(await details.textContent()).includes('09:00-10:00')||(await details.textContent()).includes('STALE ROOM'))errors.push('manual/Reg precedence');
+    await page.evaluate(()=>location.hash='course-exam-other');
+    await details.getByText(lang==='th'?/รอประกาศ/:/to be announced/).waitFor();
+    if((await details.textContent()).includes('STALE ROOM'))errors.push('TBA used stale Sheet date');
+    for(const id of ['exam-unknown','exam-wrong-section']){
+      await page.evaluate(id=>location.hash='course-'+id,id);
+      await details.getByText(lang==='th'?/ตรวจสอบ Sec/:/check the registered section/).first().waitFor();
+    }
+    await page.evaluate(()=>location.hash='dashboard');
+    await page.getByTestId('study-priority').locator('a[href="#course-exam-other"]').waitFor();
+    const snapshotsBeforeRefresh=snapshotCount;
+    await page.evaluate(()=>{window.__offline=true;});
+    await page.clock.fastForward(600100);
+    await page.waitForFunction(()=>window.__offeringCalls.filter(x=>x.p_year==='2569'&&x.p_term==='2').length>=2);
+    if(!await page.getByTestId('exam-conflicts').isVisible())errors.push('failed read discarded verified exams');
+    await page.evaluate(final=>{
+      window.__offline=false; window.__offerings.find(x=>x.course_no==='2301115').final=final;
+    },newFinal);
+    await page.clock.fastForward(60100);
+    await page.getByTestId('exam-conflicts').waitFor({state:'detached'});
+    await page.locator('.dashboard-cal-cell.has-exam').filter({has:page.locator('.cal-num',{hasText:/^7$/})}).click();
+    await page.locator('.dashboard-cal-event').getByText('15:00-17:00',{exact:true}).waitFor();
+    await page.locator('.dashboard-exam-panel .section-head button').click();
+    await page.waitForFunction(()=>window.__examCalendar);
+    const ics=await page.evaluate(()=>window.__examCalendar);
+    if(!ics.includes('DTSTART:20261207T080000Z')||ics.includes('STALE ROOM'))errors.push('calendar export stale or invalid');
+    if(snapshotCount!==snapshotsBeforeRefresh)errors.push('refresh wrote a private snapshot');
+    const nextSnapshot=page.waitForRequest(isSnapshot);
+    await page.evaluate(()=>GradeSpace.update(d=>{d.settings.onboarded=true;}));
+    await page.clock.runFor(2000);
+    const snapshot=readSnapshot(await nextSnapshot).courses.find(c=>c.id==='exam-reg');
+    if(!snapshot||snapshot.midtermDate!=='2026-12-05'||snapshot.finalDate!=='2026-12-07'||snapshot.university!=='cu')errors.push('private snapshot disagrees with exam schedule');
+    const stored=await page.evaluate(()=>GradeSpace.S.state.courses.find(c=>c.id==='exam-reg').exams);
+    if(stored.mid.date!=='2026-12-05'||stored.fin)errors.push('automatic refresh rewrote saved dates');
+    if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))errors.push('horizontal overflow');
+  } catch(e) {
+    errors.push(e.message);
+  } finally {
+    await ctx.close();
+  }
+  console.log('Exam schedules '+[lang,width,theme].join(' ')+' '+(errors.join(' | ')||'PASS'));
+  return errors.length;
+}
+
 const browser = await chromium.launch();
 let bad = 0;
+for (const lang of ['th','en']) for (const [width,theme] of [[390,'light'],[390,'dark'],[1280,'light'],[1280,'dark']])
+  bad += await runExamSchedules(browser,lang,width,theme);
 for (const lang of ['th', 'en']) for (const w of [390, 1280, 1800]) bad += await run(browser, lang, w);
 for (const lang of ['th', 'en']) for (const w of [390, 1280]) bad += await runTU(browser, lang, w);
 for (const w of [390, 1280]) bad += await runOTP(browser, w);

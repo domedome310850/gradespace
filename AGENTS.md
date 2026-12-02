@@ -125,6 +125,15 @@ data and fails on any error or sideways scrolling. Also click through what you c
 
 ## Open work
 
+- **Exam schedule audit (2026-12-02):** See [connected-system evidence and release checks](docs/exam-schedule-audit-2569.md).
+  Resolve explicit student exams per round, then unique authorized CU notices, scoped CU Reg offerings
+  from Supabase and verified exact-section Sheet fallback. Keep every calendar and planner surface on
+  the common resolver. Browser reads refresh periodically while the upstream queue continues its daily
+  offering refresh. The three new Shared Master rows are marked Reference. Outstanding work includes
+  isolated upstream and Apps Script canaries, official 2569/2 rooms and a validated TU feed. Production
+  rollout requires owner approval.
+
+
 - **Exam rooms (owner requested on 2026-11-22):** 310 private rules covering 110 courses in `gs_room_data.rules` for 2569/s1/fin. PR #7 now uses `gs_exam_device` and `gs_room_data.device_profiles` with a random browser-specific secret stored per email; no email verification or extra login. Different browsers must re-enter the ID. The original grade store is unchanged (email-only access is not verified identity). One malformed PDF p.3 interval omitted pending faculty confirmation. SQL device-isolation tests passed, browser smoke and deployment pending.
 - **Secure sign-in step 1 (2026-11-26, PR feat/verified-signin):** code-based sign-in built behind `GS_WEB.otp=false`;
   migration `20261126_verified_email_signin.sql` written and tested locally, **not applied**. Owner checklist in
