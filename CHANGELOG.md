@@ -1,3 +1,9 @@
+## 2026-12-02 — Codex: reconcile exam schedules and refresh registered offerings
+
+- public/index.html and public/sw.js resolve student-entered dates per round, prioritize enrollment-scoped Reg Chula data from Supabase, and handle TBA and section differences. The visible app refreshes public offerings and shares resolved dates across exam views and calendar export. The private Sheet snapshot uses the same resolver and excludes personal room results. App shell cache v25.
+- supabase/functions/reg-sync/index.ts bounds registrar requests to the expected origin and validates exam dates and times before replacing cached data. The existing background cadence and access controls still apply.
+- tests/smoke.mjs, AGENTS.md and docs/exam-schedule-audit-2569.md cover app regression and live evidence. Three source-linked reference rows were added to Shared Course Master. Upstream and private snapshot canaries, official term-2 rooms and TU integration remain open.
+
 ## 2026-11-29 — ChatGPT: preserve campus during new-account signup
 
 - `public/index.html`: pass selected campus explicitly into email and OTP login, retain pending campus while account load retries, and honor the chosen campus for new accounts without importing guest records from a different campus. Existing account campus and archived records remain protected.

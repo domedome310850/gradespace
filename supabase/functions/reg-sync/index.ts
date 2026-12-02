@@ -8,12 +8,14 @@ const FORM = "/servlet/com.dtm.chula.cs.servlet.QueryCourseScheduleNew.QueryCour
 const LIST = "/servlet/com.dtm.chula.cs.servlet.QueryCourseScheduleNew.CourseListNewServlet";
 const DETAIL = "/servlet/com.dtm.chula.cs.servlet.QueryCourseScheduleNew.CourseScheduleDtlNewServlet";
 // Reg's server leaves this intermediate out of its TLS chain; we add it ourselves instead of turning verification off.
-const INTERMEDIATE = "http://secure.globalsign.com/cacert/gsrsaovsslca2018.crt";
+const INTERMEDIATE = "https://secure.globalsign.com/cacert/gsrsaovsslca2018.crt";
 
 let httpClient: Deno.HttpClient | null = null;
 async function regClient(): Promise<Deno.HttpClient> {
   if (httpClient) return httpClient;
-  const raw = new Uint8Array(await (await fetch(INTERMEDIATE)).arrayBuffer());
+  const cert = await fetch(INTERMEDIATE, { signal: AbortSignal.timeout(12000) });
+  if (!cert.ok) throw new Error("cannot load Reg TLS intermediate");
+  const raw = new Uint8Array(await cert.arrayBuffer());
   const asText = new TextDecoder().decode(raw.slice(0, 30));
   let pem: string;
   if (asText.startsWith("-----BEGIN")) pem = new TextDecoder().decode(raw);
@@ -31,10 +33,11 @@ class Session {
   async get(path: string, params?: Record<string, string>): Promise<string> {
     let url = BASE + path + (params ? "?" + new URLSearchParams(params).toString() : "");
     const client = await regClient();
+    const signal = AbortSignal.timeout(12000);
     for (let i = 0; i < 6; i++) {
       const r = await fetch(url, {
         // deno-lint-ignore no-explicit-any
-        client, redirect: "manual",
+        client, redirect: "manual", signal,
         headers: {
           "User-Agent": "Mozilla/5.0 (GradeSpace course schedule sync)",
           Cookie: [...this.jar].map(([k, v]) => k + "=" + v).join("; "),
@@ -48,8 +51,15 @@ class Session {
       const loc = r.headers.get("location");
       if (r.status >= 300 && r.status < 400 && loc) {
         await r.body?.cancel();
-        url = new URL(loc, url).toString();
+        const next = new URL(loc, url);
+        if (next.origin !== BASE) throw new Error("unexpected Reg redirect origin");
+        url = next.toString();
         continue;
+      }
+      if (!r.ok) {
+        await r.body?.cancel();
+        if (r.status === 429 || r.status === 503) throw new RegBusy();
+        throw new Error("Reg HTTP " + r.status);
       }
       return new TextDecoder("windows-874").decode(new Uint8Array(await r.arrayBuffer()));
     }
@@ -65,18 +75,22 @@ const MONTHS: Record<string, number> = {
   "ก.ค.": 7, "ส.ค.": 8, "ก.ย.": 9, "ต.ค.": 10, "พ.ย.": 11, "ธ.ค.": 12,
 };
 const pad = (t: string) => (t.length < 5 ? "0" + t : t);
-const EXAM_RE = /(\d{1,2})\s+([^\s]+)\s+(\d{4})\s+เวลา\s*(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/;
+const EXAM_RE = /^(\d{1,2})\s+([^\s]+)\s+(\d{4})\s+เวลา\s*(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})(?:\s|$)/;
 
 function parseExam(value: string) {
   const v = clean(value);
-  if (!v || /TDF|รอประกาศ|TBA/.test(v.slice(0, 40))) return null;
+  if (!v || /^(?:TDF|TBA|TBD|IA|N\/A|[-–—]|รอประกาศ|ไม่สอบ|ไม่มีสอบ)(?:\s|$)/i.test(v)) return null;
   const m = v.match(EXAM_RE);
-  if (!m) return null;
-  const month = MONTHS[m[2]];
-  if (!month) return null;
-  const y = Number(m[3]) - 543;
-  const date = `${y}-${String(month).padStart(2, "0")}-${String(Number(m[1])).padStart(2, "0")}`;
-  return { date, start: pad(m[4]), end: pad(m[5]) };
+  const month = m && MONTHS[m[2]];
+  if (!m || !month) throw new Error("unrecognized Reg exam text");
+  const year = Number(m[3]) - 543;
+  const date = `${year}-${String(month).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const day = new Date(date + "T00:00:00Z");
+  const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const start = pad(m[4]), end = pad(m[5]);
+  if (isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date ||
+      !time.test(start) || !time.test(end) || start >= end) throw new Error("invalid Reg exam date or time");
+  return { date, start, end };
 }
 
 // Reg's pages are old-style HTML (<FONT COLOR="#660000" FACE="...">, upper-case tags), so they are read with
@@ -114,6 +128,7 @@ function parseDetail(html: string) {
   const mi = examText.indexOf("วันสอบกลางภาค"), fi = examText.indexOf("วันสอบปลายภาค");
   const after = (at: number, label: string, stop: number) =>
     at < 0 ? "" : (stop > at ? examText.slice(at, stop) : examText.slice(at)).slice(label.length).replace(/^[\s:]+/, "");
+  if (mi < 0 || fi <= mi) throw new Error("missing Reg exam labels");
   const midterm = parseExam(after(mi, "วันสอบกลางภาค", fi));
   const final = parseExam(after(fi, "วันสอบปลายภาค", -1));
 
@@ -203,7 +218,7 @@ Deno.serve(async (req: Request) => {
   try { formHtml = await s.get(FORM); } catch (e) { return json({ error: "reg_unreachable", detail: String((e as Error).message || e) }, 502); }
 
   const results: unknown[] = [];
-  if (body.debug) results.push({ form: true, len: formHtml.length, cookies: [...s.jar.keys()] });
+  if (body.debug) results.push({ form: true, len: formHtml.length });
   for (const j of jobs) {
     const key = { academic_year: j.academic_year, term: j.term, program: j.program, course_no: j.course_no };
     try {
@@ -214,7 +229,7 @@ Deno.serve(async (req: Request) => {
         let parsed: unknown = null, perr = "";
         try { parsed = parseDetail(html); } catch (e) { perr = String((e as Error).message || e); }
         results.push({ course: j.course_no, debug: true, parsed, perr, table3: t3 >= 0 ? html.slice(t3 + 1500, t3 + 5000) : null,
-          listText: decode(list).slice(0, 500), detailText: decode(html).slice(0, 500), detailLen: html.length, cookies: [...s.jar.entries()].map(([k, v]) => k + "=" + v.slice(0, 6)) });
+          listText: decode(list).slice(0, 500), detailText: decode(html).slice(0, 500), detailLen: html.length });
         continue;
       }
       // Reg sometimes answers "system not ready" (busy or closed). Then stop this batch and come back later
@@ -228,6 +243,7 @@ Deno.serve(async (req: Request) => {
         await sleep(400);
         continue;
       }
+      if (!listHasCourse(list, j.course_no)) throw new Error("course missing from Reg search results");
       const html = await s.get(DETAIL, { courseNo: j.course_no, studyProgram: j.program });
       if (BUSY.test(decode(html).slice(0, 400))) throw new RegBusy();
       // The detail page must show this exact course (it follows the session's last search).
@@ -238,7 +254,8 @@ Deno.serve(async (req: Request) => {
         const row = parseDetail(html);
         const up = await sb.from("reg_offerings").upsert({ ...key, ...row, fetched_at: new Date().toISOString() });
         if (up.error) throw new Error(up.error.message);
-        await sb.from("reg_queue").upsert({ ...key, status: "ok", last_ok: new Date().toISOString(), last_error: null, fails: 0, next_due: later(86400e3) });
+        const queue = await sb.from("reg_queue").upsert({ ...key, status: "ok", last_ok: new Date().toISOString(), last_error: null, fails: 0, next_due: later(86400e3) });
+        if (queue.error) throw new Error("cannot schedule next Reg refresh");
         results.push({ course: j.course_no, status: "ok", sections: row.sections.length, midterm: row.midterm, final: row.final });
       }
     } catch (e) {
