@@ -3330,7 +3330,7 @@ en: {
   'auth.migrated': 'Copied this university’s grades from this browser to your account',
   'guest.signIn': 'Sign in', 'guest.keepUsing': 'Continue as guest',
   'guest.syncTitle': 'Keep using GradeSpace on other devices',
-  'guest.syncNote': 'Your work is saved in this browser. Sign in to sync it.',
+  'guest.syncNote': 'Your work is saved in this browser. Sign in to use your account across devices.',
   'guest.later': 'Later',
   'account': 'Account', 'account.signedInAs': 'Using {e}', 'account.signOut': 'Sign out', 'account.signOutQ': 'Sign out?',
   'account.signOutBody': 'Your grades stay saved under your email. Type the same email on any device to see them again.',
@@ -4003,7 +4003,7 @@ th: {
   'auth.migrated': 'คัดลอกข้อมูลเกรดของมหาวิทยาลัยนี้จากเบราว์เซอร์เข้าบัญชีแล้ว',
   'guest.signIn': 'เข้าสู่ระบบ', 'guest.keepUsing': 'ใช้ต่อในโหมดผู้เยี่ยมชม',
   'guest.syncTitle': 'ใช้ GradeSpace ต่อบนเครื่องอื่น',
-  'guest.syncNote': 'ข้อมูลอยู่ในเบราว์เซอร์นี้ เข้าสู่ระบบเพื่อซิงก์ข้ามเครื่อง',
+  'guest.syncNote': 'ข้อมูลอยู่ในเบราว์เซอร์นี้ เข้าสู่ระบบเพื่อใช้บัญชีข้ามเครื่อง',
   'guest.later': 'ไว้ทีหลัง',
   'account': 'บัญชี', 'account.signedInAs': 'ใช้งานด้วย {e}', 'account.signOut': 'ออกจากระบบ', 'account.signOutQ': 'ออกจากระบบ?',
   'account.signOutBody': 'ข้อมูลเกรดยังเก็บไว้กับอีเมลนี้ พิมพ์อีเมลเดิมก็เข้าใช้งานได้อีก',
@@ -10031,7 +10031,7 @@ function App() {
         <${AccountMenu} state=${state} />
       </header>
       <main className="page" id="main">
-        ${isWebGuest() && (route.page === 'dashboard' || route.page === 'courses') && hasRealCourseHistory(state) && html`<${GuestSyncPrompt} />`}
+        ${isWebGuest() && (route.page === 'dashboard' || route.page === 'courses') && state.courses.some(function (c) { return !c.demo; }) && html`<${GuestSyncPrompt} />`}
         ${page}
       </main>
     </div>
