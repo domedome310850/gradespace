@@ -2290,10 +2290,16 @@ var Scan = (function () {
       groups.forEach(function (g) { var k = catFor(g.name); if (k && num(g.weight) !== null && k.dist !== 'manual') k.weight = num(g.weight); });
       var existing = state.assessments.filter(function (a) { return a.courseId === course.id; });
       items.forEach(function (a) {
-        var score = num(a.score), max = num(a.max), weight = num(a.weight);
+        var score = num(a.score), max = num(a.max), weight = num(a.weight), predicted = num(a.predicted);
         var cat = a.group ? catFor(a.group) : null;
         var hit = matchAssessment(existing, a);
         if (hit) {
+          if (predicted !== null && score === null) {
+            if (hit.status === 'graded' && hit.score != null) return;
+            var full = num(hit.max) || max;
+            if (full > 0 && predicted >= 0 && predicted <= full) { if (hit.max == null) hit.max = full; hit.predicted = predicted; }
+            return;
+          }
           if (score !== null && score >= 0) { hit.score = score; hit.status = 'graded'; }
           if (max !== null && max > 0) hit.max = max;
           if (!hit.categoryId && hit.weight == null && weight !== null) hit.weight = weight;
@@ -2305,6 +2311,7 @@ var Scan = (function () {
           max: max !== null && max > 0 ? max : (weight !== null && weight > 0 ? weight : null),
           score: score !== null && score >= 0 ? score : null,
           status: score !== null && score >= 0 ? 'graded' : 'pending',
+          predicted: score === null && predicted !== null && predicted >= 0 && predicted <= (max || weight || 0) ? predicted : null,
           due: /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : ''
         });
         state.assessments.push(row); existing.push(row);
@@ -2402,7 +2409,58 @@ var Scan = (function () {
     });
   }
 
-  return { apply: apply, preview: preview, prepare: prepare, payload: payload, hints: hints, cuts: cuts, matchAssessment: matchAssessment, findCourse: findCourse, gradingFor: gradingFor };
+  // Import review uses score as the editable display value; predictions never become actual scores.
+  function cleanImport(courses) {
+    return courses.map(function(c) {
+      return Object.assign({}, c, { assessments: (c.assessments || []).filter(function(a) { return !a.skip; }).map(function(a) {
+        return { name:a.name, type:a.type, weight:a.weight, max:a.max, score:a._prediction ? null : a.score,
+          predicted:a._prediction ? a.score : a.predicted, group:a.group, due:a.due };
+      }) });
+    });
+  }
+  function simulated(state, semesterId, courses, chosen) {
+    var draft = JSON.parse(JSON.stringify(state));
+    var result = apply(draft, semesterId, cleanImport(courses), chosen, {loose:true});
+    return {state:draft, result:result};
+  }
+  function weightConflicts(state, semesterId, courses, chosen) {
+    if (!courses || !courses.length || (chosen && !chosen.some(Boolean))) return [];
+    var sim = simulated(state, semesterId, courses, chosen);
+    var seen = {};
+    return sim.result.courses.filter(function(c) {
+      if(seen[c.id])return false; seen[c.id]=true;
+      return Calc.courseSummary(c, sim.state).rows.reduce(function(n,r){return n+(r.extra?0:r.w);},0)>100.0001;
+    }).map(function(c){return c.code || c.name;});
+  }
+  // A final total is a constraint, not an additional assessment. Only solve a uniquely
+  // determined remaining item; actual and saved predicted scores take precedence.
+  function resolveTotal(state, semesterId, sc) {
+    var total = sc.courseTotal;
+    if (!total || total.kind !== 'final') return {course:sc};
+    var sim = simulated(state, semesterId, [sc], [true]);
+    var c = sim.result.courses[0], summary = Calc.courseSummary(c, sim.state);
+    if (Math.abs(summary.totalWeight-100)>0.0001 || summary.rows.some(function(r){return r.extra || r.virtual || !(r.w>0) || !(r.max>0);})) return {error:'askai.totalUnknown'};
+    var goal = total.score/total.max*100;
+    var known = 0, missing = [];
+    summary.rows.forEach(function(r) {
+      if (r.graded) known += r.contrib;
+      else if (r.predContrib !== null) known += r.predContrib;
+      else missing.push(r);
+    });
+    var rest=goal-known, tol=0.01001;
+    if (!missing.length) return Math.abs(rest)<=tol ? {course:sc} : {error:'askai.totalConflict'};
+    if (missing.length!==1) return {error:'askai.totalUnknown'};
+    var row=missing[0];
+    if (rest < -tol || rest > row.w+tol) return {error:'askai.totalConflict'};
+    var value=Math.round(Math.max(0,Math.min(row.max,rest/row.w*row.max))*1000000)/1000000;
+    var item={name:hintName(row.a),type:row.a.type,weight:null,max:row.max,score:value,_prediction:true,_s:String(value),_m:String(row.max)};
+    var existing = sim.state.assessments.filter(function(a){return a.courseId===c.id;});
+    var items=(sc.assessments||[]).slice();
+    var ix=items.findIndex(function(a){var h=matchAssessment(existing,a);return h&&h.id===row.id;});
+    if(ix>=0)items[ix]=Object.assign({},items[ix],item);else items.push(item);
+    return {course:Object.assign({},sc,{assessments:items})};
+  }
+  return { apply: apply, preview: preview, prepare: prepare, payload: payload, hints: hints, cuts: cuts, matchAssessment: matchAssessment, findCourse: findCourse, gradingFor: gradingFor, cleanImport:cleanImport, weightConflicts:weightConflicts, resolveTotal:resolveTotal };
 })();
 if (typeof module !== 'undefined') module.exports = Scan;
 
@@ -3047,6 +3105,7 @@ en: {
   'askai.openGpt': 'Open ChatGPT', 'askai.openClaude': 'Open Claude', 'askai.next': 'Got an answer? Paste it',
   'askai.privacy': 'Only your course codes, names, item names, weights and full marks are copied — no scores, email or student ID. Your AI provider’s own privacy terms apply to what you send there.',
   'askai.pasteIntro': 'Copy the full answer from your AI chat and paste it below, including the gradespace block. Check the imported data before saving.', 'askai.pastePh': 'Paste the answer here',
+  'askai.prediction':'Prediction (not actual)', 'askai.overWeight':'Combined course weights exceed 100%: {courses}. Deselect duplicate rows or correct the existing course structure before importing.', 'askai.totalUnknown':'Cannot uniquely split this total. Check weights and full marks, or provide assumptions for all but one ungraded item.', 'askai.totalConflict':'The total or prediction conflicts with known scores or full marks. Check the values.', 'askai.currentOnly':'Current performance is not a final course total. Import individual assessment scores instead.',
   'askai.check': 'Check', 'askai.noBlock': 'No GradeSpace data found. Ask your AI: “send it as the gradespace block”.', 'askai.badJson': 'The data block is broken. Ask your AI to send the gradespace block again.',
   'askai.noCourse': 'Course not found here — skipped', 'askai.noItem': 'Item not found in this course — skipped (GradeSpace never creates items)', 'askai.badScore': 'Score doesn’t fit full marks — skipped',
   'askai.was': 'was {o}', 'askai.save': 'Save {n} scores', 'askai.saved': 'Saved {n} scores',
@@ -3716,6 +3775,7 @@ th: {
   'askai.openGpt': 'เปิด ChatGPT', 'askai.openClaude': 'เปิด Claude', 'askai.next': 'ได้คำตอบแล้ว? วางที่นี่',
   'askai.privacy': 'คัดลอกไปเฉพาะรหัสวิชา ชื่อวิชา ชื่องาน สัดส่วน และคะแนนเต็ม ไม่มีคะแนนที่ได้ อีเมล หรือรหัสนิสิต สิ่งที่ส่งให้ AI เป็นไปตามนโยบายความเป็นส่วนตัวของผู้ให้บริการนั้น',
   'askai.pasteIntro': 'คัดลอกคำตอบทั้งหมดจากแชต AI รวมบล็อก gradespace มาวางด้านล่าง แล้วตรวจข้อมูลก่อนบันทึก', 'askai.pastePh': 'วางคำตอบที่นี่',
+  'askai.prediction':'คาดการณ์ (ไม่ใช่คะแนนจริง)', 'askai.overWeight':'น้ำหนักรวมของวิชาเกิน 100%: {courses} ยกเลิกเลือกรายการซ้ำหรือแก้โครงสร้างวิชาเดิมก่อนนำเข้า', 'askai.totalUnknown':'ยังแยกคะแนนรวมไม่ได้แน่นอน ตรวจสัดส่วนและคะแนนเต็ม หรือระบุสมมติฐานให้เหลืองานที่ไม่ทราบคะแนนเพียงรายการเดียว', 'askai.totalConflict':'คะแนนรวมหรือคะแนนคาดการณ์ขัดกับคะแนนที่มีหรือคะแนนเต็ม กรุณาตรวจสอบ', 'askai.currentOnly':'คะแนนเฉลี่ยของงานที่ประกาศแล้วไม่ใช่คะแนนรวมทั้งวิชา ให้นำเข้าคะแนนรายงานแทน',
   'askai.check': 'ตรวจ', 'askai.noBlock': 'ไม่พบข้อมูล GradeSpace ลองบอก AI ว่า “ขอเป็นบล็อก gradespace”', 'askai.badJson': 'บล็อกข้อมูลเสียหาย ลองให้ AI ส่งบล็อก gradespace ใหม่',
   'askai.noCourse': 'ไม่พบวิชานี้ — ข้าม', 'askai.noItem': 'ไม่พบงานนี้ในวิชา — ข้าม (GradeSpace ไม่สร้างงานเอง)', 'askai.badScore': 'คะแนนไม่สอดคล้องกับคะแนนเต็ม — ข้าม',
   'askai.was': 'เดิม {o}', 'askai.save': 'บันทึก {n} คะแนน', 'askai.saved': 'บันทึก {n} คะแนนแล้ว',
@@ -9058,14 +9118,9 @@ function ScanModal(p) {
     var v = String(txt).trim(), n = v ? Calc.toNum(v.replace(',', '.')) : null;
     editRow(ci, ai, { _m: txt, max: n, _badM: !!v && n === null });
   };
-  var clean = function (courses) {
-    return courses.map(function (c) {
-      return Object.assign({}, c, { assessments: (c.assessments || []).filter(function (a) { return !a.skip; }).map(function (a) {
-        return { name: a.name, type: a.type, weight: a.weight, max: a.max, score: a.score, group: a.group, due: a.due };
-      }) });
-    });
-  };
+  var clean = Scan.cleanImport;
   var apply = function () {
+    if (Scan.weightConflicts(S.state, target, res.courses, chosen).length) return;
     var r = update(function (d) { return Scan.apply(d, target, clean(res.courses), chosen, { loose: true }); }, { undo: true });
     closeModal();
     toast(t('scan.applied', { a: r.added, u: r.updated }), { undo: true });
@@ -9073,10 +9128,11 @@ function ScanModal(p) {
   };
   var prev = res ? Scan.preview(state, target, res.courses, true) : [];
   var nChosen = chosen.filter(Boolean).length;
+  var weightConflicts = res ? Scan.weightConflicts(state, target, res.courses, chosen) : [];
   var flagged = 0, badInput = false;
   if (res) res.courses.forEach(function (c, ci) {
     if (!chosen[ci]) return;
-    (c.assessments || []).forEach(function (a) { var f = scanRowFlag(a); if (f) flagged++; if (f === 'bad_input' || (!a.skip && a._badM)) badInput = true; });
+    (c.assessments || []).forEach(function (a) { var f = scanRowFlag(a); if (f) flagged++; if (f === 'bad_input' || (!a.skip && (a._badM || (a._prediction && f)))) badInput = true; });
   });
   var gLabel = function (g) {
     if (g.kind === 'su') return t('scan.g.su', { m: g.mpl != null ? fmtT(g.mpl) : '60' });
@@ -9087,7 +9143,7 @@ function ScanModal(p) {
   var check = res && res.check;
   var foot = step === 'review'
     ? html`<button className="btn" onClick=${preset ? function () { closeModal(); openModal('askAi', { step: 'paste' }); } : function () { setStep('pick'); setRes(null); }}>${preset ? t('askai.back') : t('scan.again')}</button>
-        <button className="btn primary" disabled=${!nChosen || badInput} onClick=${apply}>${t('scan.apply', { n: nChosen })}</button>`
+        <button className="btn primary" disabled=${!nChosen || badInput || weightConflicts.length>0} onClick=${apply}>${t('scan.apply', { n: nChosen })}</button>`
     : html`<button className="btn" onClick=${closeModal}>${t('cancel')}</button>
         <button className="btn primary" disabled=${!files.length || preparing || step === 'scanning' || ready === false} onClick=${run}><${Icon} n="zap" s=${16} />${step === 'scanning' ? t('scan.running') : t('scan.run')}</button>`;
   return html`<${Modal} title=${o.title || t('scan.title')} wide=${true} onClose=${closeModal} foot=${foot}>
@@ -9118,6 +9174,7 @@ function ScanModal(p) {
       ${err && html`<${Banner} kind="bad">${err}<//>`}
     ` : html`
       ${!prev.length ? html`<${Banner} kind="warn">${t('scan.none')}<//>` : html`<p className="small muted" style=${{ margin: 0 }}>${t('scan.found2', { n: prev.length })}</p>`}
+      ${weightConflicts.length>0 && html`<${Banner} kind="bad">${t('askai.overWeight',{courses:weightConflicts.join(', ')})}<//>`}
       ${check && prev.length > 0 && (flagged
         ? html`<${Banner} kind="warn">${t('scan.chk.flagged', { n: flagged })}<//>`
         : check.rechecked ? html`<${Banner} kind="ok">${t('scan.chk.fixed', { n: check.found })}<//>`
@@ -9143,7 +9200,7 @@ function ScanModal(p) {
                 return html`<div key=${j} className=${'scan-row' + (f ? ' flag' : '') + (a.skip ? ' off' : '')}>
                   <input type="checkbox" aria-label=${t('scan.rowUse')} checked=${!a.skip} onChange=${function (e) { editRow(i, j, { skip: !e.target.checked }); }} />
                   <div className="grow" style=${{ minWidth: 0 }}>
-                    <div className="scan-row-name">${a.name || '?'}${a.group && html`<span className="tiny muted"> · ${a.group}</span>`}</div>
+                    <div className="scan-row-name">${a.name || '?'}${a._prediction && html`<span className="chip warn">${t('askai.prediction')}</span>`}${a.group && html`<span className="tiny muted"> · ${a.group}</span>`}</div>
                     <div className="tiny muted">${r.hit ? t('scan.rowMatch', { n: aName(r.hit) }) : t('scan.rowNew')}${f ? html` · <span className="scan-flag">${t('scan.flag.' + f)}</span>` : ''}</div>
                   </div>
                   <div className="scan-score">
@@ -9460,7 +9517,15 @@ function askAiPrompt(state, semesterId) {
     'If you understand, reply "Ready — send a screenshot or tell me your scores."'
   ];
   return lines.slice(0, 3).join('\n') + '\n\n```' + ASKAI_TAG + '\n' + JSON.stringify(example) + '\n```\n\n' +
-    lines.slice(3, 9).join('\n') + '\n\n' + lines[9] + '\n' + (known.length ? JSON.stringify(known) : (th ? '(ยังไม่มี)' : '(none yet)')) + '\n\n' + lines[10];
+    lines.slice(3, 9).join('\n') + '\n' + (th ? [
+      '- คะแนนคาดการณ์หรือสมมติฐานที่ฉันอนุญาต: ใช้ predicted เป็นคะแนนดิบจาก max และ score: null ห้ามบันทึกเป็นคะแนนจริง',
+      '- คะแนนรวมทั้งวิชาให้ใส่ courseTotal ที่ระดับวิชา เช่น {"kind":"final","score":70.67,"max":100} เฉพาะเมื่อยืนยันว่าเป็นคะแนนรวมสุดท้าย; Current total ที่ยังไม่แน่ใจให้ถามก่อน หรือใช้ kind:"current" เมื่อเป็นเปอร์เซ็นต์เฉพาะงานที่ประกาศแล้ว',
+      '- ห้ามสร้างงานชื่อคะแนนรวม/คะแนนส่วนที่เหลือ ห้ามเพิ่มน้ำหนักซ้ำกับงานเดิม ระบบจะใช้คะแนนจริงและคะแนนคาดการณ์ที่บันทึกไว้เพื่อแก้คะแนนที่เหลือเมื่อมีเพียงรายการเดียวที่ยังไม่ทราบ ถ้ามีหลายรายการให้ถามสมมติฐานก่อน'
+    ] : [
+      '- For estimates or explicitly authorized assumptions use predicted (raw points out of max) and score:null; never record them as actual scores.',
+      '- A course total belongs in courseTotal, e.g. {"kind":"final","score":70.67,"max":100}, only for a confirmed full-course total. Ask about ambiguous Current total, or use kind:"current" for graded-work performance.',
+      '- Never create total or remaining-score assessments or duplicate existing weights. The app uses saved actual scores and predictions to solve a single unknown item; ask about assumptions if several are unknown.'
+    ]).join('\n') + '\n\n' + lines[9] + '\n' + (known.length ? JSON.stringify(known) : (th ? '(ยังไม่มี)' : '(none yet)')) + '\n\n' + lines[10];
 }
 // Reads the AI's answer → { courses } in the scanner's shape, or { error }. Also accepts the older
 // ```gradespace-scores {"updates":[…]} answers so links shared before this change keep working.
@@ -9486,11 +9551,17 @@ function parseAskAi(text) {
   var courses = list.slice(0, 30).filter(function (c) { return c && (str(c.code, 20) || str(c.name, 200)); }).map(function (c) {
     var out = { code: str(c.code, 20), name: str(c.name, 200), credits: nul(c.credits), section: str(c.section, 10),
       assessments: (Array.isArray(c.assessments) ? c.assessments : []).slice(0, 80).filter(function (a) { return a && (str(a.name, 120) || a.type); }).map(function (a) {
-        var s = nul(a.score), mx = nul(a.max), w = nul(a.weight);
-        return { name: str(a.name, 120), type: ASKAI_TYPES.indexOf(a.type) >= 0 ? a.type : 'custom', weight: w, score: s, max: mx,
+        var actual = nul(a.score), pred = nul(a.predicted), isPrediction = actual === null && pred !== null;
+        var s = isPrediction ? pred : actual, mx = nul(a.max), w = nul(a.weight);
+        return { _prediction:isPrediction, _ambiguous:actual!==null&&pred!==null, name: str(a.name, 120), type: ASKAI_TYPES.indexOf(a.type) >= 0 ? a.type : 'custom', weight: w, score: s, max: mx,
           group: str(a.group, 80) || undefined, due: /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : '',
           _s: s === null ? '' : String(s), _m: mx === null ? '' : String(mx) };
       }) };
+    if(c.courseTotal && typeof c.courseTotal==='object') {
+      var ct=c.courseTotal, ts=nul(ct.score), tm=nul(ct.max);
+      if(['final','current'].includes(ct.kind) && ts!==null && tm>0 && ts>=0 && ts<=tm) out.courseTotal={kind:ct.kind,score:ts,max:tm};
+      else out.badTotal=true;
+    }
     if (c.grading && typeof c.grading === 'object') out.grading = { method: c.grading.method, referencing: c.grading.referencing, mpl: c.grading.mpl, cutoffs: c.grading.cutoffs };
     var ws = out.assessments.map(function (a) { return a.weight; }).filter(function (w) { return w !== null; });
     var sum = ws.reduce(function (t, w) { return t + w; }, 0);
@@ -9498,6 +9569,7 @@ function parseAskAi(text) {
     return out;
   });
   if (!courses.length) return { error: 'askai.noBlock' };
+  if(courses.some(function(c){return c.badTotal || c.assessments.some(function(a){return a._ambiguous;});}))return {error:'askai.totalConflict'};
   return { courses: courses };
 }
 function AskAiModal(p) {
@@ -9544,7 +9616,21 @@ function AskAiModal(p) {
   function check() {
     var r = parseAskAi(pasted);
     if (r.error) { setErr(r.error); return; }
-    closeModal(); openModal('scan', { semesterId: cur && cur.id, preset: { courses: r.courses }, title: t('askai.reviewT') });
+    var resolved=[];
+    for(var i=0;i<r.courses.length;i++){
+      var sc=r.courses[i], match=Scan.findCourse(state,cur&&cur.id,sc,true);
+      var existing=match?state.assessments.filter(function(a){return a.courseId===match.id;}):[];
+      sc.assessments.forEach(function(a){
+        var hit=Scan.matchAssessment(existing,a);
+        if(hit && a._prediction && hit.max>0){a.max=hit.max;a._m=String(hit.max);}
+        if(hit && a._prediction && hit.status==='graded' && hit.score!=null)a.skip=true;
+      });
+      if(sc.courseTotal && sc.courseTotal.kind==='current' && !sc.assessments.length){setErr('askai.currentOnly');return;}
+      var plan=Scan.resolveTotal(state,cur&&cur.id,sc);
+      if(plan.error){setErr(plan.error);return;}
+      resolved.push(plan.course);
+    }
+    closeModal(); openModal('scan', { semesterId: cur && cur.id, preset: { courses: resolved }, title: t('askai.reviewT') });
   }
   return html`<${Modal} title=${t('askai.title')} onClose=${closeModal} wide=${true}>
     <div className="stack" data-testid="ask-ai" style=${{ gap: 12 }}>
