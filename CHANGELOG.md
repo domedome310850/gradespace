@@ -1,3 +1,8 @@
+## 2026-12-11 — ChatGPT: reconcile AI-imported totals without duplicate weights
+
+- `public/index.html`: import optional `predicted` separately from actual `score`, accept explicitly confirmed `courseTotal` as a reconciliation constraint, use saved actual scores and predictions, solve only a single unknown item, and block combined non-bonus weights over 100% and inconsistent totals at review. Current performance is not a final total. Bilingual prompt and warnings; no changes to authentication or database.
+- `tests/ai-import.mjs`, `tests/package.json`: synthetic regression cases for weighted raw marks, saved predictions, ambiguous totals, duplicate weight, review deselection, legacy score parsing; assertions and inline script syntax passed. Full Playwright suite and live browser review pending. `public/sw.js`: cache v25. No merge/deployment.
+
 ## 2026-11-29 — ChatGPT: preserve campus during new-account signup
 
 - `public/index.html`: pass selected campus explicitly into email and OTP login, retain pending campus while account load retries, and honor the chosen campus for new accounts without importing guest records from a different campus. Existing account campus and archived records remain protected.
