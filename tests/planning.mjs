@@ -38,6 +38,37 @@ function run(read,URLCtor=URL) {
   check('advanced final result integrated',C.courseGrade({...c,advancedPolicy:{drops:{q:1},bonus:6}},state).label==='A');
   check('official grade immutable',C.courseGrade({...c,finalGrade:'D',advancedPolicy:{bonus:100}},state).label==='D');
   check('norm grade remains unknown',C.courseGrade({...c,gradingMode:'norm',advancedPolicy:{bonus:100}},state).kind==='none');
+  // Approved over-100 totals are additive points, never rescaled to 100.
+  const overState={...state,categories:[],assessments:[
+    {id:'a',courseId:'c',type:'assignment',weight:80,max:100,score:90,status:'graded'},
+    {id:'b',courseId:'c',type:'final',weight:40,max:100,score:null,status:'pending',predicted:90}
+  ]};
+  const approved={...c,approvedWeightTotal:120}, pendingOver=C.courseSummary(c,overState);
+  check('unconfirmed overweight blocks estimated grade',pendingOver.issues.over&&pendingOver.expected===null&&C.courseGrade(c,overState).kind==='none');
+  const partial=C.courseSummary(approved,overState);
+  check('confirmed 120 keeps raw points, actual remaining and ceiling',partial.overConfirmed&&!partial.issues.over&&partial.earned===72&&partial.remaining===40&&partial.maxPossible===112&&partial.expected===108);
+  check('confirmed overweight estimate uses original cutoffs',C.courseGrade(approved,overState).label==='A');
+  check('confirmation is course-specific',C.weightNeedsApproval({...c,id:'other'},120));
+  check('changed total needs new confirmation',C.weightNeedsApproval(approved,121)&&!C.weightNeedsApproval(approved,120.00000000001));
+  const allOver={...overState,assessments:overState.assessments.map(a=>({...a,score:100,status:'graded'}))};
+  check('unconfirmed completed overweight not calculated',!C.courseSummary(c,allOver).complete&&C.courseGrade(c,allOver).kind==='none');
+  const oneFifty={...allOver,assessments:allOver.assessments.map(a=>a.id==='b'?{...a,weight:50,score:70}:{...a,weight:100,score:60})};
+  const c150={...c,approvedWeightTotal:150};
+  check('150% example: 60 base + 35 extra is 95 points, not 63.3%',C.courseGrade(c150,oneFifty).pct===95&&C.courseGrade(c150,oneFifty).label==='A');
+  check('confirmed all graded can exceed 100',C.courseSummary(approved,allOver).complete&&C.courseGrade(approved,allOver).pct===120&&C.courseGrade(approved,allOver).label==='A');
+  check('confirmed GPA stays within grade scale',C.gpaStats([approved],allOver,'estimated').gpa===4&&C.gpaStats([approved],allOver,'confirmed').gpa===null);
+  check('official grade never overridden',C.courseGrade({...c,finalGrade:'D'},allOver).label==='D');
+  check('norm-referenced grade not inferred',C.courseGrade({...approved,gradingMode:'norm'},allOver).kind==='none');
+  const invalidRaw={...allOver,assessments:allOver.assessments.map(a=>({...a,score:105}))};
+  check('weight approval does not allow raw scores beyond max',C.courseGrade(approved,invalidRaw).kind==='none'&&C.courseSummary(approved,invalidRaw).issues.overMax===2);
+  const bonusRaw={...allOver,assessments:allOver.assessments.map(a=>({...a,score:110,extra:true}))};
+  check('explicit raw extra credit remains additive',Math.abs(C.courseGrade(approved,bonusRaw).pct-132)<1e-8);
+  check('advanced bonus applied once to approved total',C.courseGrade({...approved,advancedPolicy:{bonus:5}},allOver).pct===125);
+  check('advanced rules reject unconfirmed overage',P.evaluate({bonus:5},allOver,c,C.courseSummary(c,allOver),gs).status==='invalid');
+  check('underweight unchanged and not complete',!C.courseSummary(c,{...allOver,assessments:[allOver.assessments[0]]}).complete&&C.courseSummary(c,{...allOver,assessments:[allOver.assessments[0]]}).issues.under);
+  const catOver={...overState,categories:[{id:'empty',courseId:'c',dist:'equal',weight:20}]};
+  check('empty planned category included in weight confirmation',C.courseSummary(approved,catOver).totalWeight===140&&C.courseSummary(approved,catOver).issues.over);
+
   const cf=html.slice(html.indexOf('  function confirmedFloors('),html.indexOf('  function gradingSummary('));
   const floors=new Function(cf+';return confirmedFloors;')();
   check('scan sparse D floor',floors({referencing:'norm',minimumGrades:{D:40}}).D===40);

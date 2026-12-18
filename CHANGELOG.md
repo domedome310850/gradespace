@@ -1,3 +1,9 @@
+## 2026-12-18 — ChatGPT: confirm course weights over 100%
+
+- `public/index.html`: per-course approval of the exact overweight total in assessment/category editors and in course details for existing/imported data. Changes to the total invalidate approval; cancel/undo supported. Treat approved totals as 100-point base plus extra credit (e.g. 150% = 100% + 50% bonus); never rescale grade thresholds. Unconfirmed totals pause automated grades/targets; official grades unchanged. Raw scores above their own max still require explicit extra credit.
+- `public/planning-core.js`: advanced policy accepts approved totals and adds independent bonus only once. `tests/planning.mjs`, `tests/smoke.mjs`: regression coverage for calculations, GPA, confirmation/cancellation/revoke/changed totals and 320px modal. `public/sw.js`: cache v26.
+- Optional approval is saved in course JSON; no database migration. Losing it via an old client safely requires reconfirmation. No student scores or official grades are changed.
+
 ## 2026-12-18 — ChatGPT: concise grade status and mobile course detail
 
 - `public/index.html`: shorten post-final reminders in Thai and English; separate course title/grade, metadata, exam schedule and actions, with two-column score summary and reflowed assessment cards on mobile. Keep grade recording, all existing scores and other course actions unchanged.

@@ -1095,6 +1095,11 @@ a.me-row:hover{background:var(--surface-2)}.me-row>.ic{color:var(--muted)}
   .course-detail .arow.cat > div:nth-child(2) { grid-area:w; }
   .course-detail .arow.cat .hide-sm { display:none; }
 }
+.weight-confirm-box { display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); overflow-wrap:anywhere; min-width:0; }
+.weight-confirm-box p { margin:0; line-height:1.5; }
+.weight-confirm-box .btn { align-self:flex-start; white-space:normal; min-height:40px; max-width:100%; }
+.weight-confirm-box .check { align-items:flex-start; }
+@media(max-width:560px){.weight-confirm-box .btn { align-self:stretch; justify-content:center; }}
 .thumb-badge { position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,.66); color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
 @media (max-width: 520px) { .scan-score .input { width: 54px; } .scan-row { gap: 8px; padding: 8px 12px; } }
 
@@ -1541,6 +1546,10 @@ var Calc = (function () {
     return a.status === 'graded' && isNum(a.score) && isNum(a.max) && a.max > 0;
   }
 
+  // Acknowledgement applies only to the exact total (allow tiny floating-point noise).
+  function weightApprovalKey(total) { return Math.round(total * 10000) / 10000; }
+  function weightNeedsApproval(course, total) { return total > 100 + W_TOL && course.approvedWeightTotal !== weightApprovalKey(total); }
+
   /* ---- course summary ---- */
   function courseSummary(course, state) {
     var items = state.assessments.filter(function (a) { return a.courseId === course.id; });
@@ -1572,7 +1581,9 @@ var Calc = (function () {
     var gradedWeight = sum(gradedRows.map(function (r) { return r.w; }));
     var pendingWeight = sum(pendingRows.map(function (r) { return r.w; }));
     var unassigned = Math.max(0, 100 - totalWeight);
-    var remaining = Math.max(0, 100 - gradedWeight);
+    var overTotal = totalWeight > 100 + W_TOL;
+    var overConfirmed = overTotal && !weightNeedsApproval(course, totalWeight);
+    var remaining = pendingWeight + unassigned;
     var performance = gradedWeight > EPS ? earned / gradedWeight * 100 : null;
     var maxPossible = earned + remaining;
     var maxPlanned = earned + pendingWeight; // ceiling using only assessments that exist
@@ -1608,18 +1619,18 @@ var Calc = (function () {
     var unassignedAssumed = false;
     if (unassigned > W_TOL && performance !== null) { exp += unassigned * performance / 100; unassignedAssumed = true; }
     var expected = (unknown > 0 || (gradedRows.length === 0 && nPred === 0)) ? null : exp;
-    // Do not present an impossible >100% estimate unless an explicit bonus item exists.
-    if (expected !== null && expected > 100 + W_TOL && !rows.some(function(r){return r.extra;})) expected = null;
+    // Approved weights are additive points on the existing 100-point grade scale, not normalized.
+    if (overTotal && !overConfirmed || (expected !== null && expected > 100 + W_TOL && !overConfirmed && !rows.some(function(r){return r.extra;}))) expected = null;
     var basis = pendingRows.length === 0 && !unassignedAssumed ? 'complete'
       : (nAssumed === 0 && !unassignedAssumed ? 'predictions' : (nPred === 0 ? 'performance' : 'mixed'));
 
     var issues = {
-      over: totalWeight > 100 + W_TOL,
+      over: overTotal && !overConfirmed,
       under: rows.length > 0 && totalWeight < 100 - W_TOL,
       gradedNoScore: items.filter(function (a) { return a.status === 'graded' && !isNum(a.score); }).length,
       overMax: items.filter(function (a) { return isNum(a.score) && isNum(a.max) && a.score > a.max + EPS && !a.extra; }).length
     };
-    var complete = rows.length > 0 && pendingRows.length === 0 && Math.abs(totalWeight - 100) <= W_TOL;
+    var complete = rows.length > 0 && pendingRows.length === 0 && (overConfirmed || Math.abs(totalWeight - 100) <= W_TOL);
 
     return {
       rows: rows, gradedRows: gradedRows, pendingRows: pendingRows,
@@ -1627,7 +1638,7 @@ var Calc = (function () {
       lost: Math.max(0, gradedWeight - earned), unassigned: unassigned, remaining: remaining,
       performance: performance, maxPossible: maxPossible, maxPlanned: maxPlanned,
       expected: expected, basis: basis, nPred: nPred, nAssumed: nAssumed, unassignedAssumed: unassignedAssumed,
-      complete: complete, issues: issues,
+      complete: complete, issues: issues, overConfirmed: overConfirmed,
       countGraded: gradedRows.filter(function (r) { return !r.virtual; }).length,
       countPending: pendingRows.filter(function (r) { return !r.virtual; }).length
     };
@@ -1651,6 +1662,7 @@ var Calc = (function () {
       return { kind: 'confirmed', label: course.finalGrade, meta: outcomeMeta(course.finalGrade, course, state) };
     }
     var s = sumry || courseSummary(course, state);
+    if (s.issues.over || s.issues.overMax) return { kind: 'none' };
     // A curve / unknown cutoff cannot be converted from a raw percentage to A–F.
     // Even a 100%-complete score is not an official letter grade in these courses.
     var gradingMethod = (typeof gradingModeFor === 'function') ? gradingModeFor(course) : (course.gradingMode || 'unknown');
@@ -1823,6 +1835,7 @@ var Calc = (function () {
     EPS: EPS, isNum: isNum, toNum: toNum, fmt: fmt, fmtT: fmtT, sum: sum,
     scaleFor: scaleFor, gradesFor: gradesFor, sortedGrades: sortedGrades, letterFor: letterFor, maxPoints: maxPoints,
     effectiveWeights: effectiveWeights, isGraded: isGraded, courseSummary: courseSummary,
+    weightApprovalKey: weightApprovalKey, weightNeedsApproval: weightNeedsApproval,
     outcomeMeta: outcomeMeta, courseGrade: courseGrade, gpaStats: gpaStats,
     coursesIn: coursesIn, orderedSemesters: orderedSemesters, semesterStats: semesterStats,
     yearStats: yearStats, cumulativeStats: cumulativeStats, trend: trend,
@@ -3459,7 +3472,8 @@ en: {
   'deletedX': 'Deleted {name}', 'restored': 'Restored', 'undo': 'Undo', 'saved': 'Saved', 'delete': 'Delete', 'edit': 'Edit', 'cancel': 'Cancel', 'save': 'Save', 'confirm': 'Confirm', 'close': 'Close', 'remove': 'Remove', 'next': 'Next', 'skip': 'Skip', 'reset': 'Reset', 'all': 'All',
   'coursesSub': 'Courses by semester', 'allSemesters': 'All semesters', 'filterSemester': 'Filter by semester', 'searchCourses': 'Search courses, e.g. accounting, 2601, calc', 'noMatches': 'No courses match your search.',
   'gradeSummary': 'Grade summary',
-  'warn.over': 'Assessment weights add up to {n}%, more than 100%. Check the weights so your grade is calculated correctly.',
+  'warn.over': 'Weights total {n}%. Confirm if intentional.',
+  'weight.review': 'Review weights', 'weight.confirm': 'Confirm weights', 'weight.confirmTitle': 'Weights exceed 100%', 'weight.confirmBody': 'Total {n}% = 100% base + {b}% extra credit. Grades still use the original 100-point scale; the extra points are not rescaled. Do not enter the same bonus twice.', 'weight.confirmCheck': 'These weights match my instructor’s grading rules', 'weight.confirmNeeded': 'Confirm the total before saving.', 'weight.confirmed': 'Confirmed: {n}% total', 'weight.confirmedToast': 'Course weights confirmed', 'weight.revoke': 'Undo confirmation', 'weight.paused': 'Confirm weights to calculate grades and targets.',
   'warn.under': 'Weights add up to {n}% so far. {r}% of the course hasn’t been assigned to an assessment yet.',
   'warn.overMax': 'A score is higher than its full score. Fix it, or turn on extra credit for that assessment.',
   'warn.noScore': '{n} assessment(s) are marked graded but have no score. They’re treated as pending, not zero.',
@@ -4128,7 +4142,8 @@ th: {
   'deletedX': 'ลบ {name} แล้ว', 'restored': 'กู้คืนแล้ว', 'undo': 'เลิกทำ', 'saved': 'บันทึกแล้ว', 'delete': 'ลบ', 'edit': 'แก้ไข', 'cancel': 'ยกเลิก', 'save': 'บันทึก', 'confirm': 'ยืนยัน', 'close': 'ปิด', 'remove': 'เอาออก', 'next': 'ถัดไป', 'skip': 'ข้าม', 'reset': 'รีเซ็ต', 'all': 'ทั้งหมด',
   'coursesSub': 'รายวิชาแยกตามเทอม', 'allSemesters': 'ทุกเทอม', 'filterSemester': 'กรองตามเทอม', 'searchCourses': 'ค้นหาวิชา เช่น บัญชี, 2601, calc', 'noMatches': 'ไม่พบวิชาที่ค้นหา',
   'gradeSummary': 'สรุปคะแนน',
-  'warn.over': 'น้ำหนักคะแนนรวมกันได้ {n}% เกิน 100% ตรวจน้ำหนักอีกครั้งเพื่อให้คำนวณเกรดถูกต้อง',
+  'warn.over': 'น้ำหนักรวม {n}% กรุณายืนยันหากถูกต้อง',
+  'weight.review': 'ตรวจสอบน้ำหนัก', 'weight.confirm': 'ยืนยันน้ำหนัก', 'weight.confirmTitle': 'น้ำหนักรวมเกิน 100%', 'weight.confirmBody': 'รวม {n}% = คะแนนปกติ 100% + โบนัส {b}% ตัดเกรดบนฐาน 100 คะแนนตามเดิม ไม่หารด้วย {n} และไม่นับโบนัสซ้ำ', 'weight.confirmCheck': 'น้ำหนักตรงตามเกณฑ์อาจารย์', 'weight.confirmNeeded': 'กรุณายืนยันน้ำหนักก่อนบันทึก', 'weight.confirmed': 'ยืนยันแล้ว: รวม {n}%', 'weight.confirmedToast': 'ยืนยันน้ำหนักรายวิชาแล้ว', 'weight.revoke': 'ยกเลิกการยืนยัน', 'weight.paused': 'ยืนยันน้ำหนักก่อนคำนวณเกรดและเป้าหมาย',
   'warn.under': 'ตอนนี้น้ำหนักรวม {n}% ยังมีอีก {r}% ที่ยังไม่ได้กำหนดให้งานไหน',
   'warn.overMax': 'มีคะแนนที่เกินคะแนนเต็ม แก้คะแนน หรือเปิดคะแนนพิเศษให้งานนั้น',
   'warn.noScore': 'มี {n} งานที่ตั้งสถานะว่าได้คะแนนแล้วแต่ยังไม่กรอกคะแนน ระบบนับเป็นรอผล ไม่นับเป็นศูนย์',
@@ -5190,6 +5205,12 @@ function commit(next, opts) {
   if (seen || hasCourse) next.settings.firstCourseAiSeen = true;
   if (!seen && hasCourse && !(opts && opts.skipFirstCourseAi) && !(S.modal && S.modal.type === 'scan')) S.firstCourseAiPending = true;
   if (opts && opts.undo) S.undo = { prev: S.state };
+  // Any edit/import that changes the confirmed total invalidates the old acknowledgement.
+  next.courses.forEach(function(c) {
+    if (c.approvedWeightTotal == null) return;
+    var sum = C.courseSummary(c, next);
+    if (!sum.overConfirmed) delete c.approvedWeightTotal;
+  });
   ensureCourseColors(next);
   next.updatedAt = Date.now();
   S.state = next; persist(); emit();
@@ -5219,6 +5240,41 @@ function doUndo(id) {
   toast(t('restored'));
 }
 function confirmDialog(o) { openModal('confirm', o); }
+function reviewCourseWeights(id) {
+  var c = S.state.courses.find(function(x){return x.id === id;});
+  if (!c) return;
+  var sum = C.courseSummary(c, S.state), total = C.weightApprovalKey(sum.totalWeight);
+  if (!sum.issues.over) return;
+  confirmDialog({ title:t('weight.confirmTitle'), body:courseDisplayTitle(c) + ' — ' + t('weight.confirmBody',{n:fmtT(total,4),b:fmtT(total-100,4)}), confirmLabel:t('weight.confirm'), onConfirm:function(){
+    update(function(d){
+      var x=d.courses.find(function(y){return y.id===id;});
+      if(x && C.weightApprovalKey(C.courseSummary(x,d).totalWeight)===total) x.approvedWeightTotal=total;
+    }, {undo:true});
+    toast(t('weight.confirmedToast'), {undo:true});
+  }});
+}
+function WeightConfirmation(p) {
+  if (!C.weightNeedsApproval(p.course, p.total)) return null;
+  var key = C.weightApprovalKey(p.total);
+  return html`<div className="weight-confirm-box" data-testid="weight-confirm-box">
+    <b>${t('weight.confirmTitle')} · ${fmtT(key,4)}%</b>
+    <p className="small">${t('weight.confirmBody',{n:fmtT(key,4),b:fmtT(key-100,4)})}</p>
+    <label className="check"><input type="checkbox" data-testid="weight-confirm-check" checked=${p.ack===key} onChange=${function(e){p.setAck(e.target.checked?key:null);}}/><span>${t('weight.confirmCheck')}</span></label>
+    ${p.error&&html`<div className="error-text" role="alert">${p.error}</div>`}
+  </div>`;
+}
+function CourseWeightStatus(p) {
+  var c=p.course, s=p.sum;
+  if(!s.issues.over && !s.overConfirmed) return null;
+  return html`<div className="weight-confirm-box" data-testid="course-weight-status">
+    <b>${s.overConfirmed?t('weight.confirmed',{n:fmtT(s.totalWeight,4)}):t('warn.over',{n:fmtT(s.totalWeight,4)})}</b>
+    ${!s.overConfirmed&&html`<span className="small muted">${t('weight.paused')}</span>`}
+    <button type="button" className=${"btn sm "+(s.overConfirmed?"ghost":"primary")} data-testid=${s.overConfirmed?'weight-revoke':'weight-review'} onClick=${function(){
+      if(s.overConfirmed) update(function(d){var x=d.courses.find(function(y){return y.id===c.id;});if(x)delete x.approvedWeightTotal;},{undo:true});
+      else reviewCourseWeights(c.id);
+    }}>${t(s.overConfirmed?'weight.revoke':'weight.confirm')}</button>
+  </div>`;
+}
 
 /* ================= routing ================= */
 var PAGES = ['dashboard', 'years', 'courses', 'simulator', 'gpa', 'feedback', 'help', 'preferences', 'me'];
@@ -5853,7 +5909,7 @@ function GradingAndGap(p) {
   var grades = C.gradesFor(c, state);
   var target = mode === 'criterion' ? (c.target && grades.find(function (g) { return g.label === c.target; })) :
     (numericGoalFor(c) !== null ? { min: numericGoalFor(c), label: fmtT(numericGoalFor(c)) + '%' } : null);
-  if (hasAdvanced(c)) target=null;
+  if (hasAdvanced(c) || summary.issues.over || summary.issues.overMax) target=null;
   var short = target ? Math.max(0, target.min - summary.earned) : null;
   var average = target ? C.requiredExamAverage(target.min, summary) : null;
   return html`<div className=${'goal-insight' + (p.compact ? ' compact' : '')}>
@@ -5868,7 +5924,7 @@ function GradingAndGap(p) {
         .map(function (r) { return aName(r.a) + ' ' + fmtT(Math.ceil(Math.max(0, average.pct) / 100 * r.max * 100 - 1e-9) / 100) + '/' + fmtT(r.max); }).join(', ') })}</span>`}
       ${short > 0.00001 && average && average.otherPending && html`<span className="tiny muted">${t('goal.examAssumes', { p: fmt(average.assumedPct) })}</span>`}
       ${summary.unassigned > 0.005 && html`<span className="tiny muted">${t('goal.unassigned')}</span>`}</div>`
-    : html`<div className="small muted">${hasAdvanced(c) ? t('policy.rawHint') : mode === 'criterion' ? t('goal.notSet') : t('grading.numericGoalHint')}</div>`}
+    : html`<div className="small muted">${summary.issues.over ? t('weight.paused') : hasAdvanced(c) ? t('policy.rawHint') : mode === 'criterion' ? t('goal.notSet') : t('grading.numericGoalHint')}</div>`}
   </div>`;
 }
 /* ---- grading method editor: letter grades (criterion / norm) or S/U, with the cut-offs ---- */
@@ -6668,7 +6724,7 @@ function goalLine(c, state, sum) {
   var mode = gradingModeFor(c), grades = C.gradesFor(c, state);
   var target = mode === 'criterion' ? (c.target && grades.find(function (g) { return g.label === c.target; })) :
     (numericGoalFor(c) !== null ? { min: numericGoalFor(c), label: fmtT(numericGoalFor(c)) + '%' } : null);
-  if (!target || c.finalGrade || hasAdvanced(c)) return null;
+  if (!target || c.finalGrade || hasAdvanced(c) || sum.issues.over || sum.issues.overMax) return null;
   var short = Math.max(0, target.min - sum.earned);
   if (short <= 0.00001) return { tone: 'ok', text: t('cc.reached') };
   var avg = C.requiredExamAverage(target.min, sum);
@@ -6721,7 +6777,7 @@ function CourseCard(p) {
     </div>
     <div className="ccard-slot ccard-bar-slot">${!c.finalGrade && html`<${GradeBar} sum=${sum} grades=${mode === 'criterion' && !hasAdvanced(c) ? grades : []} target=${hasAdvanced(c)?null:tg} />`}</div>
     <div className="ccard-slot ccard-progress-slot">${manual || c.finalGrade ? html`<p className="small muted" style=${{ margin: 0 }}>${c.finalGrade ? officialNote(c, state) : t('manualGradeNote')}</p>` : html`<div className="ccard-progress">${sum.rows.length ? t('cc.progress', { e: fmt(sum.earned), g: fmtT(sum.gradedWeight), r: fmtT(sum.remaining) }) : t('noAssessYet')}</div>`}</div>
-    <div className="ccard-slot ccard-warning-slot">${!c.finalGrade && sum.issues.over && html`<div className="small" style=${{color:"var(--bad)"}}>${t("warn.over",{n:fmtT(sum.totalWeight)})}</div>`}${!c.finalGrade && sum.issues.overMax>0 && html`<div className="small" style=${{color:"var(--bad)"}}>${t("warn.overMax")}</div>`}</div>
+    <div className="ccard-slot ccard-warning-slot">${!c.finalGrade && sum.issues.over && html`<div className="small"><a href=${href}>${t("warn.over",{n:fmtT(sum.totalWeight,4)})} · ${t("weight.review")}</a></div>`}${!c.finalGrade && sum.issues.overMax>0 && html`<div className="small" style=${{color:"var(--bad)"}}>${t("warn.overMax")}</div>`}</div>
     <div className="ccard-slot ccard-forecast-slot">${!c.finalGrade && html`<${EstimateBasis} course=${c} sum=${sum} state=${state} collapsible=${true} />`}</div>
     <div className="ccard-slot ccard-goal-slot">${normFloorText(c, sum) && html`<div className="ccard-line"><${Icon} n="target" s=${14} /><span>${normFloorText(c, sum)}</span></div>`}${gl && html`<div className=${'ccard-line ' + gl.tone}><${Icon} n="target" s=${14} /><span>${gl.text}</span></div>`}${info.kind === 'calculated' && html`<div className="ccard-line ok ccard-record" data-testid="course-record-ready"><${Icon} n="check" s=${16} /><div><span>${t('recordCard')}</span><button type="button" className="linkish" onClick=${function () { openModal('final', { courseId: c.id }); }}>${t('recordGrade')}</button></div></div>`}</div>
     <div className="ccard-slot ccard-exam-slot">${nx && html`<div className="ccard-line"><${Icon} n="calendar" s=${14} /><span>${nextExamText(nx)}</span></div>`}</div>
@@ -7643,7 +7699,7 @@ function AdvancedPolicy(p) {
 }
 function GradeSummary(p) {
   var c = p.course, state = p.state, s = p.sum, grades = C.gradesFor(c, state);
-  var criterion = gradingModeFor(c) === 'criterion' && !hasAdvanced(c);
+  var criterion = gradingModeFor(c) === 'criterion' && !hasAdvanced(c) && !s.issues.over && !s.issues.overMax;
   var tg = criterion ? (c.target ? grades.find(function (g) { return g.label === c.target; }) : null) :
     (numericGoalFor(c) !== null ? { min: numericGoalFor(c), label: fmtT(numericGoalFor(c)) + '%' } : null);
   var L = function (v) { if (!criterion) return t('grading.noLetterPredictionShort'); var g = C.letterFor(v, grades); return g ? g.label : '–'; };
@@ -7654,8 +7710,8 @@ function GradeSummary(p) {
     <div><${GradeBar} sum=${s} grades=${criterion ? grades : []} target=${tg} lg=${true}
        onTargetChange=${criterion ? function (label) { saveCourseTarget(c.id, label); } : null} />
        <div className="goal-bar-hint">${criterion ? t('goal.chooseHere') : t('grading.numericGoalHint')}</div></div>
-    ${!criterion && html`<${Banner} kind="info">${t(hasAdvanced(c)?'policy.rawHint':'grading.noLetterPrediction')}<//>`}
-    ${s.issues.over && html`<${Banner} kind="bad">${t('warn.over', { n: fmtT(s.totalWeight) })}<//>`}
+    ${!criterion && !s.issues.over && !s.issues.overMax && html`<${Banner} kind="info">${t(hasAdvanced(c)?'policy.rawHint':'grading.noLetterPrediction')}<//>`}
+    <${CourseWeightStatus} course=${c} sum=${s} />
     ${s.issues.under && html`<${Banner} kind="info">${t('warn.under', { n: fmtT(s.totalWeight), r: fmtT(100 - s.totalWeight) })}<//>`}
     ${s.issues.overMax > 0 && html`<${Banner} kind="bad">${t('warn.overMax')}<//>`}
     ${s.issues.gradedNoScore > 0 && html`<${Banner} kind="warn">${t('warn.noScore', { n: s.issues.gradedNoScore })}<//>`}
@@ -7668,7 +7724,7 @@ function GradeSummary(p) {
       <div className="sum-cell"><div className="k">${t('gradedWeight')}<${Tip} text=${t('tip.gradedW')} /></div>
         <div className="v">${fmtT(s.gradedWeight)}%</div><div className="d">${t('d.graded', { n: s.countGraded })}</div></div>
       <div className="sum-cell"><div className="k">${t('performance')}<${Tip} text=${t('tip.perf')} /></div>
-        <div className="v">${s.performance != null ? fmt(s.performance) + '%' : '–'}</div><div className="d">${s.performance != null ? (criterion ? t('d.perf', { g: L(s.performance) }) : t('grading.scoreOnly')) : t('d.perfNone')}</div></div>
+        <div className="v">${s.performance != null ? fmt(s.performance) + '%' : '–'}</div><div className="d">${s.performance != null ? (criterion && !s.overConfirmed ? t('d.perf', { g: L(s.performance) }) : t('grading.scoreOnly')) : t('d.perfNone')}</div></div>
       <div className="sum-cell"><div className="k">${t('remainingWeight')}<${Tip} text=${t('tip.remain')} /></div>
         <div className="v">${fmtT(s.remaining)}%</div><div className="d">${s.unassigned > 0.005 ? t('d.remainUn', { n: fmtT(s.unassigned) }) : t('d.remain', { n: s.countPending })}</div></div>
       <div className="sum-cell"><div className="k">${t('maxPossible')}<${Tip} text=${t('tip.max')} /></div>
@@ -7845,6 +7901,8 @@ function GradeSimulator(p) {
   var ws = useState(heaviest ? heaviest.id : null), solveId = ws[0], setSolveId = ws[1];
   var solve = sum.pendingRows.find(function (r) { return r.id === solveId; }) || heaviest;
 
+  if (sum.issues.over && p.embedded) return null;
+  if (sum.issues.over) return html`<section className="card pad stack"><h2 style=${{ fontSize: 18 }}>${t('nav.simulator')}</h2><${CourseWeightStatus} course=${c} sum=${sum}/></section>`;
   if (!sum.rows.length) return html`<section className="card pad"><h2 style=${{ fontSize: 18 }}>${t('nav.simulator')}</h2><p className="muted">${t('simNoAssess')}</p></section>`;
   if (!sum.pendingRows.length) {
     var advancedResult=advanced?GSPlanning.evaluate(c.advancedPolicy,state,c,sum,grades,null):null;
@@ -8019,7 +8077,7 @@ function CourseDetail(p) {
       <${AdvancedPolicy} key=${'policy-'+c.id} course=${c} state=${state} sum=${sum} />
       ${gradingModeFor(c)==='norm' && html`<${ClassComparison} key=${'comparison-'+c.id} course=${c} sum=${sum} />`}
       <${AssessmentList} course=${c} state=${state} sum=${sum} />
-      ${sum.rows.length > 0 && !c.finalGrade && html`<${GradeSimulator} course=${c} state=${state} />`}
+      ${sum.rows.length > 0 && !c.finalGrade && html`<${GradeSimulator} course=${c} state=${state} embedded=${true} />`}
       <${CoursevilleSnapshot} course=${c} state=${state} />
       <${CourseSyllabusDetails} course=${c} state=${state} />
       <${CourseCatalogInfo} course=${c} state=${state} />
@@ -8060,7 +8118,7 @@ function whatIfCourses(state) {
     if (!grades.length) return null;
     var asc = grades.slice().sort(function (a, b) { return a.points - b.points; });
     var est = C.courseGrade(c, state), sm = C.courseSummary(c, state);
-    var best = gradingModeFor(c) === 'criterion' && sm.rows && sm.rows.length ? C.bestReachable(sm, grades) : null;
+    var best = gradingModeFor(c) === 'criterion' && !sm.issues.over && !sm.issues.overMax && sm.rows && sm.rows.length ? C.bestReachable(sm, grades) : null;
     var maxIdx = best ? Math.max(0, asc.findIndex(function (g) { return g.label === best.label; })) : asc.length - 1;
     var def = est && est.label && asc.some(function (g) { return g.label === est.label; }) ? est.label : null;
     return { c: c, cr: toNum(c.credits), asc: asc, maxIdx: maxIdx, def: def };
@@ -8717,6 +8775,7 @@ function AssessModal(p) {
   var fs = useState(a ? Object.assign({}, a, { categoryId: a.categoryId || '' }) : blank()), f = fs[0], setF = fs[1];
   var ncs = useState({ name: '', weight: null, dist: 'equal' }), nc = ncs[0], setNc = ncs[1];
   var es = useState({}), errs = es[0], setErrs = es[1];
+  var ac=useState(null), ack=ac[0], setAck=ac[1];
   if (!course) return null;
   var cat = f.categoryId && f.categoryId !== '__new' ? cats.find(function (k) { return k.id === f.categoryId; }) : null;
   var autoW = (cat && cat.dist !== 'manual') || (f.categoryId === '__new' && nc.dist !== 'manual');
@@ -8747,6 +8806,8 @@ function AssessModal(p) {
     if (isNum(f.predicted) && (f.predicted < 0 || (isNum(f.max) && f.predicted > f.max && !f.extra))) e.predicted = t('err.predRange');
     if (f.categoryId === '__new' && !nc.name.trim()) e.ncname = t('err.required');
     if (f.categoryId === '__new' && nc.dist !== 'manual' && !isNum(nc.weight)) e.ncweight = t('err.required');
+    if (f.categoryId === '__new' && nc.dist !== 'manual' && isNum(nc.weight) && (nc.weight<0 || nc.weight>100)) e.ncweight=t('err.weightRange');
+    if(C.weightNeedsApproval(course,preview.total)&&ack!==C.weightApprovalKey(preview.total))e.weightConfirm=t('weight.confirmNeeded');
     if (Object.keys(e).length) { setErrs(e); return; }
     update(function (d) {
       var cid = f.categoryId || null;
@@ -8755,9 +8816,12 @@ function AssessModal(p) {
         status: f.status, due: f.due, notes: f.notes, predicted: f.status === 'graded' ? f.predicted : f.predicted, extra: !!f.extra };
       if (a) Object.assign(d.assessments.find(function (x) { return x.id === a.id; }), data);
       else d.assessments.push(Store.newAssessment(course.id, data));
+      var x=d.courses.find(function(y){return y.id===course.id;});
+      var actual=C.courseSummary(x,d);
+      if(actual.issues.over && ack===C.weightApprovalKey(actual.totalWeight))x.approvedWeightTotal=ack;
     });
     toast(t('assessSaved', { name: f.name.trim() || t('type.' + f.type) }));
-    if (another) { var b = blank(); b.categoryId = f.categoryId === '__new' ? '' : f.categoryId; b.type = f.type; b.work = f.work; setF(b); setErrs({}); return; }
+    if (another) { var b = blank(); b.categoryId = f.categoryId === '__new' ? '' : f.categoryId; b.type = f.type; b.work = f.work; setF(b); setErrs({}); setAck(null); return; }
     closeModal();
   };
   return html`<${Modal} title=${a ? t('editAssessment') : t('addAssessment')} wide=${true} onClose=${closeModal} onEnter=${function () { save(false); }} foot=${html`
@@ -8802,7 +8866,7 @@ function AssessModal(p) {
         : html`<span className="muted">${t('previewHint')}</span>`}
       <span className="tiny muted" style=${{ flexBasis: '100%' }}>${t('formula')}</span>
     </div>
-    ${preview.total > 100.005 && html`<${Banner} kind="warn">${t('warn.overPreview', { n: fmtT(preview.total) })}<//>`}
+    <${WeightConfirmation} course=${course} total=${preview.total} ack=${ack} setAck=${setAck} error=${errs.weightConfirm}/>
     <label className="check"><input type="checkbox" checked=${!!f.extra} onChange=${function (e) { set('extra', e.target.checked); }} /><span>${t('allowExtra')}<div className="hint">${t('allowExtraHint')}</div></span></label>
     <${Field} label=${t('notes')} id="a-notes" hint=${t('optional')}><textarea id="a-notes" className="textarea" value=${f.notes || ''} onChange=${function (e) { set('notes', e.target.value); }}></textarea><//>
   <//>`;
@@ -8811,21 +8875,32 @@ function CategoryModal(p) {
   var state = useApp(), o = p.props, k = o.id ? state.categories.find(function (x) { return x.id === o.id; }) : null;
   var fs = useState(k ? Object.assign({}, k) : { name: '', type: 'assignment', weight: null, dist: 'equal' }), f = fs[0], setF = fs[1];
   var es = useState({}), errs = es[0], setErrs = es[1];
+  var ac=useState(null), ack=ac[0], setAck=ac[1];
+  var course=state.courses.find(function(c){return c.id===(k?k.courseId:o.courseId);});
+  if(!course)return null;
   var set = function (key, v) { var n = Object.assign({}, f); n[key] = v; setF(n); setErrs({}); };
+  var W = k ? C.effectiveWeights(k.courseId, state) : {};
+  var applyCategory=function(d,id){
+    if(k){
+      var x=d.categories.find(function(y){return y.id===k.id;});
+      if(f.dist==='manual'&&k.dist!=='manual') d.assessments.forEach(function(a){if(a.categoryId===k.id)a.weight=Math.round((W[a.id]||0)*10000)/10000;});
+      Object.assign(x,{name:f.name.trim(),type:f.type,weight:f.dist==='manual'?null:f.weight,dist:f.dist});
+    }else d.categories.push({id:id,courseId:course.id,name:f.name.trim(),type:f.type,weight:f.dist==='manual'?null:f.weight,dist:f.dist});
+  };
+  var tmp=clone(state);applyCategory(tmp,'__category_preview');
+  var total=C.courseSummary(course,tmp).totalWeight;
   var save = function () {
     var e = {};
     if (!f.name.trim()) e.name = t('err.required');
     if (f.dist !== 'manual' && !isNum(f.weight)) e.weight = t('err.required');
     if (isNum(f.weight) && (f.weight < 0 || f.weight > 100)) e.weight = t('err.weightRange');
+    if(C.weightNeedsApproval(course,total)&&ack!==C.weightApprovalKey(total))e.weightConfirm=t('weight.confirmNeeded');
     if (Object.keys(e).length) { setErrs(e); return; }
-    var W = k ? C.effectiveWeights(k.courseId, state) : {};
     update(function (d) {
-      if (k) {
-        var x = d.categories.find(function (y) { return y.id === k.id; });
-        // Switching to manual keeps each item's current share so totals don't jump.
-        if (f.dist === 'manual' && k.dist !== 'manual') d.assessments.forEach(function (a) { if (a.categoryId === k.id) a.weight = Math.round((W[a.id] || 0) * 10000) / 10000; });
-        Object.assign(x, { name: f.name.trim(), type: f.type, weight: f.dist === 'manual' ? null : f.weight, dist: f.dist });
-      } else d.categories.push({ id: Store.uid('k-'), courseId: o.courseId, name: f.name.trim(), type: f.type, weight: f.dist === 'manual' ? null : f.weight, dist: f.dist });
+      applyCategory(d,Store.uid('k-'));
+      var x=d.courses.find(function(y){return y.id===course.id;});
+      var actual=C.courseSummary(x,d);
+      if(actual.issues.over&&ack===C.weightApprovalKey(actual.totalWeight))x.approvedWeightTotal=ack;
     });
     toast(t('saved')); closeModal();
   };
@@ -8841,6 +8916,7 @@ function CategoryModal(p) {
       return html`<label key=${x} className="check"><input type="radio" name="dist" checked=${f.dist === x} onChange=${function () { set('dist', x); }} /><span>${t('dist.' + x)}<div className="hint">${t('distHint.' + x)}</div></span></label>`;
     })}</div><//>
     ${f.dist !== 'manual' && html`<${Field} label=${t('categoryWeight')} req=${true} id="k-w" error=${errs.weight} hint=${t('categoryWeightHint')}><div className="input-group" style=${{ maxWidth: 200 }}><${NumCell} label=${t('categoryWeight')} value=${f.weight} placeholder=${t('eg', { v: '20' })} onChange=${function (v) { set('weight', v); }} /><span className="addon">%</span></div><//>`}
+    <${WeightConfirmation} course=${course} total=${total} ack=${ack} setAck=${setAck} error=${errs.weightConfirm}/>
   <//>`;
 }
 // Paste scores copied from MyCourseVille's Portfolio page into one course.
@@ -9640,7 +9716,9 @@ function commandItems(state) {
     { g: 'cmd.gActions', icon: isDark ? 'sun' : 'moon', label: t('cmd.theme'), meta2: both('cmd.theme'), run: function () { update(function (d) { d.settings.theme = isDark ? 'light' : 'dark'; }); } },
     { g: 'cmd.gActions', icon: 'info', label: t('cmd.lang'), meta2: both('cmd.lang'), run: function () { update(function (d) { d.settings.lang = LANG === 'th' ? 'en' : 'th'; }); } }
   ].filter(Boolean));
-  state.courses.forEach(function (c) { items.push({ g: 'cmd.gCourses', icon: 'book', label: courseDisplayTitle(c), meta: c.code || '', run: function () { location.hash = 'course-' + c.id; } }); });
+  state.courses.forEach(function (c) { items.push({ g: 'cmd.gCourses', icon: 'book', label: courseDisplayTitle(c), meta: c.code || '', run: function () { location.hash = 'course-' + c.id; } });
+    if(C.courseSummary(c,state).issues.over)items.push({g:'cmd.gActions',icon:'alert',label:t('weight.review')+' · '+courseDisplayTitle(c),meta2:both('weight.review'),run:function(){reviewCourseWeights(c.id);}});
+  });
   return items;
 }
 function CommandModal(p) {
