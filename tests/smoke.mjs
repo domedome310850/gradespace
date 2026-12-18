@@ -99,6 +99,73 @@ async function checkCourseCardDelete(page,errors) {
     if(g!==after[scope].gpa)errors.push('GPA not recalculated');
   }
 }
+// Use a disposable course to exercise manual confirmation, revoke, re-confirm and changed total.
+async function checkOverWeight(page,lang,width,errors) {
+  const id='smoke-overweight';
+  await page.evaluate(id=>{
+    GradeSpace.update(s=>{
+      const c=s.courses[0];s.courses.push({...c,id,code:'',name:'Digital Photo fixture',finalGrade:null,gradingMode:'criterion',gradingUser:true,advancedPolicy:{},approvedWeightTotal:null});
+      s.assessments.push({id:id+'-a',courseId:id,name:'Project',type:'assignment',status:'graded',max:100,score:90,weight:80,work:'individual'});
+      s.assessments.push({id:id+'-b',courseId:id,name:'Portfolio',type:'assignment',status:'graded',max:100,score:90,weight:40,work:'individual'});
+    });
+    location.hash='course-'+id;
+  },id);
+  const get=()=>page.evaluate(id=>{const s=GradeSpace.S.state,c=s.courses.find(c=>c.id===id),C=GradeSpace.Calc;return {approved:c.approvedWeightTotal??null,summary:C.courseSummary(c,s),grade:C.courseGrade(c,s)};},id);
+  await page.getByTestId('weight-review').waitFor();
+  if((await get()).grade.kind!=='none')errors.push('unconfirmed overweight grade exposed');
+  await page.getByTestId('weight-review').click();
+  const modal=page.getByRole('dialog');
+  await modal.waitFor();
+  await modal.locator('.modal-foot .btn').first().click();
+  if((await get()).approved!==null)errors.push('cancel approved weights');
+  await page.getByTestId('weight-review').click();
+  await modal.locator('.modal-foot .btn.primary').click();
+  await page.getByTestId('weight-revoke').waitFor();
+  const ok=await get();
+  if(ok.approved!==120||ok.summary.earned!==108||ok.grade.pct!==108||ok.grade.kind!=='calculated')errors.push('approved weight calculation wrong');
+  await page.getByTestId('weight-revoke').click();
+  await page.getByTestId('weight-review').waitFor();
+  if((await get()).approved!==null)errors.push('revoke failed');
+  await page.getByTestId('weight-review').click();
+  await modal.locator('.modal-foot .btn.primary').click();
+  // Existing course category edit changes the total; require explicit checkbox before saving.
+  await page.locator('.alist-actions .btn').nth(1).click();
+  await modal.locator('#k-name').fill('Bonus category fixture');
+  const weightInput=modal.locator('.input-group input');
+  await weightInput.fill('10');await weightInput.blur();
+  await modal.getByTestId('weight-confirm-box').waitFor();
+  if(width===390){
+    await page.setViewportSize({width:320,height:900});
+    if(await modal.evaluate(e=>e.scrollWidth>e.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1))errors.push('weight confirmation overflows 320px');
+    await page.setViewportSize({width,height:900});
+  }
+  await modal.locator('.modal-foot .btn.primary').click();
+  if(!(await modal.isVisible())||(await get()).approved!==120)errors.push('unchecked new weight saved');
+  await modal.getByTestId('weight-confirm-check').check();
+  await modal.locator('.modal-foot .btn.primary').click();
+  await modal.waitFor({state:'detached'});
+  if((await get()).approved!==130)errors.push('new category weight confirmation not saved');
+  // A manual assessment edit also requires a fresh confirmation.
+  await page.locator('.arow:not(.head):not(.cat)').filter({hasText:'Portfolio'}).locator('.r-actions button').first().click();
+  await modal.waitFor();
+  const manualWeight=modal.locator('.input-group input').first();
+  await manualWeight.fill('45');await manualWeight.blur();
+  await modal.getByTestId('weight-confirm-box').waitFor();
+  await modal.locator('.modal-foot .btn.primary').click();
+  if(!(await modal.isVisible())||(await get()).approved!==130)errors.push('unchecked assessment edit saved');
+  await modal.getByTestId('weight-confirm-check').check();
+  await modal.locator('.modal-foot .btn.primary').click();
+  await modal.waitFor({state:'detached'});
+  if((await get()).approved!==135)errors.push('assessment weight approval not saved');
+  const restored=await page.evaluate(id=>{const s=GradeSpace.Store.normalize(JSON.parse(JSON.stringify(GradeSpace.S.state)));return s.courses.find(c=>c.id===id).approvedWeightTotal;},id);
+  if(restored!==135)errors.push('approval lost when saved JSON reloads');
+
+  // Simulate a weight-changing import: old approval must not be reused.
+  await page.evaluate(id=>GradeSpace.update(s=>{s.assessments.find(a=>a.id===id+'-b').weight=41;}),id);
+  await page.getByTestId('weight-review').waitFor();
+  if((await get()).approved!==null)errors.push('stale confirmation survived weight change');
+  await page.evaluate(id=>GradeSpace.update(s=>{s.courses=s.courses.filter(c=>c.id!==id);s.assessments=s.assessments.filter(a=>a.courseId!==id);s.categories=s.categories.filter(c=>c.courseId!==id);}),id);
+}
 async function run(browser, lang, width) {
   const errors = [], overflow = [];
   const ctx = await browser.newContext({ viewport: { width, height: 900 } });
@@ -493,6 +560,7 @@ async function run(browser, lang, width) {
     if (extra > 1) overflow.push(h + ' +' + extra + 'px');
   }
   await checkCourseCardDelete(page,errors);
+  if(width===390)await checkOverWeight(page,lang,width,errors);
   await ctx.close();
   console.log(`${lang} ${width}px: ${hashes.length} pages, overflow ${overflow.length ? overflow.join(', ') : 'none'}, errors ${errors.length ? errors.join(' | ') : 'none'}`);
   return errors.length + overflow.length;
