@@ -1043,6 +1043,58 @@ a.me-row:hover{background:var(--surface-2)}.me-row>.ic{color:var(--muted)}
 :root[data-uni="tu"] .dash-whatif{color:var(--tu-gold-text)}
 :root[data-uni="tu"] .seg-pick button[aria-pressed="true"]{background:var(--action);color:var(--action-ink);box-shadow:inset 0 -2px var(--tu-gold)}
 :root[data-uni="tu"] [data-testid="tu-academic"] progress{accent-color:var(--tu-gold-text)}
+/* Course detail: stable, readable mobile sections rather than crowded wrapping rows. */
+.course-detail { min-width:0; }
+.course-detail .course-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; }
+.course-detail .course-head-info { min-width:0; }
+.course-title-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px; }
+.course-title { display:flex; align-items:baseline; gap:8px; min-width:0; }
+.course-title .dot { width:10px; height:10px; }
+.course-title h1 { min-width:0; line-height:1.3; overflow-wrap:anywhere; }
+.course-meta { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; margin-top:7px; }
+.course-meta > span { min-width:0; overflow-wrap:anywhere; }
+.course-target { margin-top:12px; }
+.course-target .select { max-width:100%; }
+.course-action-grid { display:flex; gap:6px; align-items:center; }
+.course-grade-reminder { display:flex; flex:1; min-width:0; gap:10px; align-items:center; justify-content:space-between; }
+.course-grade-reminder > div { min-width:0; }
+@media (max-width:767px) {
+  .course-detail .course-head { grid-template-columns:minmax(0,1fr); gap:12px; margin:10px 0 16px; }
+  .course-detail .course-head h1 { font-size:clamp(21px,5.6vw,26px); }
+  .course-detail .course-meta-long { flex-basis:100%; }
+  .course-detail .exam-detail { margin-top:12px; padding:10px 12px; border:1px solid var(--line); background:var(--surface); border-radius:12px; }
+  .course-detail .exam-detail .exam-lines { gap:8px; }
+  .course-detail .exam-detail-note, .course-detail .reg-sec { overflow-wrap:anywhere; }
+  .course-detail .head-actions { width:100%; }
+  .course-detail .course-action-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) 44px; gap:8px; }
+  .course-detail .course-action-grid .btn { min-width:0; min-height:44px; justify-content:center; white-space:normal; padding:7px 6px; line-height:1.35; }
+  .course-detail .course-grade-reminder { align-items:flex-start; flex-direction:column; gap:8px; }
+  .course-detail .course-grade-reminder .btn { min-height:40px; }
+  .course-detail .exam-status-panel { display:grid; grid-template-columns:minmax(0,1fr); justify-content:stretch; gap:10px; }
+  .course-detail .exam-status-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
+  .course-detail .exam-status-item { justify-content:space-between; min-width:0; gap:10px; }
+  .course-detail .exam-status-item .btn { max-width:60%; white-space:normal; min-height:36px; }
+  .course-detail .summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .course-detail .sum-cell { display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:5px; padding:12px; }
+  .course-detail .sum-cell .k { align-items:flex-start; font-size:12px; overflow-wrap:anywhere; }
+  .course-detail .sum-cell .v { font-size:clamp(17px,5vw,21px); margin:0; white-space:normal; line-height:1.25; }
+  .course-detail .sum-cell .d { display:block; margin:0; font-size:11px; overflow-wrap:anywhere; }
+  .course-detail .alist-actions { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .course-detail .alist-actions .seg, .course-detail .alist-actions .btn.primary { grid-column:1/-1; }
+  .course-detail .alist-actions .btn { min-width:0; white-space:normal; min-height:42px; padding:7px; line-height:1.35; }
+  .course-detail .arow:not(.head):not(.cat) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"main main" "w ctr" "sc act"; gap:10px 12px; align-items:start; }
+  .course-detail .arow .a-name { overflow-wrap:anywhere; }
+  .course-detail .arow .a-main { grid-area:main; }
+  .course-detail .arow .r-actions { margin:0; align-self:end; grid-area:act; }
+  .course-detail .arow .c-w { grid-area:w; }
+  .course-detail .arow .contrib { grid-area:ctr; min-width:0; overflow-wrap:anywhere; }
+  .course-detail .arow .c-s { grid-area:sc; min-width:0; }
+  .course-detail .arow .c-p { display:none; }
+  .course-detail .arow .score-in .input { min-width:0; width:68px; max-width:65%; }
+  .course-detail .arow.cat { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"main main" "w ctr" "act act"; gap:8px 12px; }
+  .course-detail .arow.cat > div:nth-child(2) { grid-area:w; }
+  .course-detail .arow.cat .hide-sm { display:none; }
+}
 .thumb-badge { position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,.66); color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
 @media (max-width: 520px) { .scan-score .input { width: 54px; } .scan-row { gap: 8px; padding: 8px 12px; } }
 
@@ -3195,7 +3247,7 @@ en: {
   "plan.scanRules":"Suggested advanced rules", "plan.scanRulesConfirm":"I verified the quoted rule. Apply only if categories match; existing manual rules are preserved.",
   "plan.priority":"Study recommendations",
   "hub.title":"YOUR NEXT STEPS","hub.subtitle":"Based on this semester","hub.focusHint":"Suggested focus, not a required study order","hub.days":"days","hub.noDateShort":"No date","hub.rawNeed":"Target: {n} on remaining exam","hub.finished":"{n} courses finished · waiting for results","hub.due":"Due in 3 days","hub.items":"items","hub.range":"Possible GPA","hub.notifyOn":"Enable alerts","hub.notifyOff":"Disable alerts",
-  "plan.examStatus":"Exam status","plan.examStatusHint":"Independent of your scores or official grade.","plan.examAlready":"Completed","plan.examMark":"Mark done","plan.examUndo":"Undo completion","plan.examMarked":"Exam marked completed","plan.examUnmarked":"Exam completion cleared","plan.noStudy":"No outstanding study recommendations.","plan.finishedCount":"{n} final exams done","plan.waitGrades":"Waiting for results","plan.less":"Show less","plan.more":"See all {n}","plan.tone.urgent":"Focus now","plan.tone.soon":"Prepare soon","plan.tone.normal":"Plan ahead","plan.tone.review":"Review goal","plan.tone.done":"On track","plan.checkRules":"Check grading rules","plan.gapShort":"Need {n} pts","plan.next3Days":"in next 3 days","plan.openGpa":"Plan GPA",
+  "plan.examStatus":"Exam status","plan.examStatusHint":"Independent of your scores or official grade.","plan.examAlready":"Completed","plan.examMark":"Mark done","plan.examUndo":"Undo status","plan.examMarked":"Exam marked completed","plan.examUnmarked":"Exam completion cleared","plan.noStudy":"No outstanding study recommendations.","plan.finishedCount":"{n} final exams done","plan.waitGrades":"Waiting for results","plan.less":"Show less","plan.more":"See all {n}","plan.tone.urgent":"Focus now","plan.tone.soon":"Prepare soon","plan.tone.normal":"Plan ahead","plan.tone.review":"Review goal","plan.tone.done":"On track","plan.checkRules":"Check grading rules","plan.gapShort":"Need {n} pts","plan.next3Days":"in next 3 days","plan.openGpa":"Plan GPA",
   "plan.priorityHint":"Planning heuristic using exam dates, exam weight, score gap and credits; not a probability. Review impossible or invalid goals separately.",
   "plan.examDays":"Exam in {n} days",
   "plan.noDate":"No confirmed upcoming exam",
@@ -3218,8 +3270,8 @@ en: {
   'gm.floorTitle':'Instructor-confirmed minimum grades', 'gm.floorHint':'Enter only confirmed guarantees; leave unknown grades blank. Below a threshold does not imply failure.', 'gm.floorReached':'At least {g} by confirmed cutoff', 'gm.floorMissing':'Need {n} more points to guarantee {g}',
   'gm.cuts': 'Grade cut-offs', 'gm.cutsNorm': 'Cut-offs used for the estimate', 'gm.std': 'Use 80/75/70/65/60/55/50',
   'gm.cutsHint': 'Below the lowest cut-off is {f}. Change the lowest one to change the pass mark.', 'gm.bad': 'Each cut-off must be lower than the one above it, between 1 and 100.',
-  'gm.saved': 'Grading updated', 'gm.afterFinalT': 'Final exam is over.', 'gm.afterFinalP': 'If the grade is out but the final score isn’t, just record the grade; the score isn’t needed.',
-  'gm.afterFinalCard': 'Final is over: record the grade once it’s out', 'gm.noFinalScore': 'No final exam score? That’s fine: pick the grade you got.',
+  'gm.saved': 'Grading updated', 'gm.afterFinalT': 'Awaiting grade', 'gm.afterFinalP': 'No final score needed.',
+  'gm.afterFinalCard': 'Awaiting grade', 'gm.noFinalScore': 'No final exam score? That’s fine: pick the grade you got.',
   'gm.implOne': 'This means {n} was about {a}–{b}/{m}.', 'gm.implMany': 'This means the work not yet scored averaged about {a}–{b}%.', 'gm.implNo': 'This grade doesn’t match the scores entered; check them or the cut-offs.',
   'status.notAnnounced': 'Score not announced', 'gm.unknownShort': 'Not sure', 'cal.today': 'Today',
   'ge.title': 'Choose GenEd courses', 'ge.intro': 'GenEd courses for {s}, with what Reg Chula says is open this term.', 'ge.search': 'Search code or name',
@@ -3864,7 +3916,7 @@ th: {
   "plan.scanRules":"กฎเพิ่มเติมที่ AI อ่านได้", "plan.scanRulesConfirm":"ตรวจสอบข้อความแล้ว ใช้เมื่อกลุ่มคะแนนตรงกันและไม่ทับกฎที่กำหนดเอง",
   "plan.priority":"แนะนำการอ่านหนังสือ",
   "hub.title":"สิ่งที่ควรทำต่อ","hub.subtitle":"จากข้อมูลเทอมนี้","hub.focusHint":"เป็นคำแนะนำ ไม่ใช่ลำดับที่ต้องทำตาม","hub.days":"วัน","hub.noDateShort":"ไม่ระบุ","hub.rawNeed":"ตั้งเป้าสอบที่เหลือ {n}","hub.finished":"สอบ/เรียนเสร็จ {n} วิชา · รอผล","hub.due":"กำหนดใน 3 วัน","hub.items":"รายการ","hub.range":"ช่วง GPA","hub.notifyOn":"เปิดเตือน","hub.notifyOff":"ปิดเตือน",
-  "plan.examStatus":"สถานะการสอบ","plan.examStatusHint":"แยกจากคะแนนและเกรดจริง","plan.examAlready":"สอบแล้ว","plan.examMark":"สอบแล้ว","plan.examUndo":"ยกเลิกสถานะสอบแล้ว","plan.examMarked":"บันทึกว่าสอบแล้ว","plan.examUnmarked":"ยกเลิกสถานะสอบแล้ว","plan.noStudy":"ไม่มีวิชาที่ต้องแนะนำการอ่านเพิ่มเติม","plan.finishedCount":"สอบปลายภาคแล้ว {n} วิชา","plan.waitGrades":"รอผลคะแนน","plan.less":"ดูน้อยลง","plan.more":"ดูทั้งหมด {n} วิชา","plan.tone.urgent":"เน้นตอนนี้","plan.tone.soon":"เตรียมตัว","plan.tone.normal":"วางแผนไว้","plan.tone.review":"ทบทวนเป้าหมาย","plan.tone.done":"ตามเป้าหมาย","plan.checkRules":"ดูกฎตัดเกรด","plan.gapShort":"ขาด {n} คะแนน","plan.next3Days":"ใน 3 วันข้างหน้า","plan.openGpa":"วางแผน GPA",
+  "plan.examStatus":"สถานะการสอบ","plan.examStatusHint":"แยกจากคะแนนและเกรดจริง","plan.examAlready":"สอบแล้ว","plan.examMark":"สอบแล้ว","plan.examUndo":"ยกเลิกสถานะ","plan.examMarked":"บันทึกว่าสอบแล้ว","plan.examUnmarked":"ยกเลิกสถานะสอบแล้ว","plan.noStudy":"ไม่มีวิชาที่ต้องแนะนำการอ่านเพิ่มเติม","plan.finishedCount":"สอบปลายภาคแล้ว {n} วิชา","plan.waitGrades":"รอผลคะแนน","plan.less":"ดูน้อยลง","plan.more":"ดูทั้งหมด {n} วิชา","plan.tone.urgent":"เน้นตอนนี้","plan.tone.soon":"เตรียมตัว","plan.tone.normal":"วางแผนไว้","plan.tone.review":"ทบทวนเป้าหมาย","plan.tone.done":"ตามเป้าหมาย","plan.checkRules":"ดูกฎตัดเกรด","plan.gapShort":"ขาด {n} คะแนน","plan.next3Days":"ใน 3 วันข้างหน้า","plan.openGpa":"วางแผน GPA",
   "plan.priorityHint":"จัดลำดับจากวันสอบ น้ำหนักสอบ คะแนนที่ขาดและหน่วยกิต ไม่ใช่ความน่าจะเป็น ควรตรวจสอบเป้าหมายที่ทำไม่ได้หรือข้อมูลผิดปกติ",
   "plan.examDays":"สอบอีก {n} วัน",
   "plan.noDate":"ยังไม่มีวันสอบที่ยืนยัน",
@@ -3887,8 +3939,8 @@ th: {
   'gm.floorTitle':'เกณฑ์ขั้นต่ำที่อาจารย์ยืนยัน', 'gm.floorHint':'กรอกเฉพาะเกรดที่อาจารย์รับประกัน เว้นช่องที่ไม่ทราบไว้ คะแนนไม่ถึงเกณฑ์ไม่ได้แปลว่าตก', 'gm.floorReached':'ถึงเกณฑ์ขั้นต่ำ {g} แล้ว', 'gm.floorMissing':'ขาดอีก {n} คะแนนเพื่อรับประกัน {g}',
   'gm.cuts': 'เกณฑ์เกรด', 'gm.cutsNorm': 'เกณฑ์ที่ใช้ประมาณ', 'gm.std': 'ใช้ 80/75/70/65/60/55/50',
   'gm.cutsHint': 'ต่ำกว่าเกณฑ์สุดท้ายคือ {f} อยากเปลี่ยนคะแนนขั้นต่ำที่ผ่าน ให้แก้เกณฑ์ช่องล่างสุด', 'gm.bad': 'แต่ละเกณฑ์ต้องต่ำกว่าช่องข้างบน และอยู่ระหว่าง 1–100',
-  'gm.saved': 'แก้วิธีตัดเกรดแล้ว', 'gm.afterFinalT': 'สอบปลายภาคไปแล้ว', 'gm.afterFinalP': 'ถ้าประกาศเกรดแล้วแต่ไม่ประกาศคะแนนปลายภาค บันทึกแค่เกรดที่ได้ก็พอ ไม่ต้องมีคะแนน',
-  'gm.afterFinalCard': 'สอบปลายภาคแล้ว ประกาศเกรดเมื่อไรกดบันทึกเกรดได้เลย', 'gm.noFinalScore': 'ไม่ได้ประกาศคะแนนปลายภาค? ไม่เป็นไร เลือกแค่เกรดที่ได้',
+  'gm.saved': 'แก้วิธีตัดเกรดแล้ว', 'gm.afterFinalT': 'รอประกาศเกรด', 'gm.afterFinalP': 'ไม่ต้องมีคะแนนสอบ',
+  'gm.afterFinalCard': 'รอประกาศเกรด', 'gm.noFinalScore': 'ไม่ได้ประกาศคะแนนปลายภาค? ไม่เป็นไร เลือกแค่เกรดที่ได้',
   'gm.implOne': 'แปลว่า{n}น่าจะได้ราว {a}–{b}/{m}', 'gm.implMany': 'แปลว่างานที่ยังไม่มีคะแนนน่าจะได้เฉลี่ยราว {a}–{b}%', 'gm.implNo': 'เกรดนี้ไม่ตรงกับคะแนนที่กรอกไว้ ลองตรวจคะแนนหรือเกณฑ์อีกครั้ง',
   'status.notAnnounced': 'ไม่ประกาศคะแนน', 'gm.unknownShort': 'ยังไม่รู้', 'cal.today': 'วันนี้',
   'ge.title': 'เลือกวิชา GenEd', 'ge.intro': 'วิชาศึกษาทั่วไปสำหรับ {s} พร้อมสถานะเปิดสอนจาก Reg จุฬาฯ', 'ge.search': 'ค้นหารหัสหรือชื่อวิชา',
@@ -7918,14 +7970,14 @@ function CourseDetail(p) {
   if (!c) return html`<div><a className="back" href="#courses"><${Icon} n="back" s=${16} />${t('nav.courses')}</a><div className="empty" style=${{ marginTop: 20 }}><h3>${t('courseNotFound')}</h3></div></div>`;
   var sum = C.courseSummary(c, state), info = C.courseGrade(c, state, sum), grades = C.gradesFor(c, state);
   var sem = state.semesters.find(function (s) { return s.id === c.semesterId; });
-  return html`<div style=${{ '--cc': courseColor(c.color)}}>
+  return html`<div className="course-detail" style=${{ '--cc': courseColor(c.color)}}>
     <a className="back" href="#courses"><${Icon} n="back" s=${16} />${t('nav.courses')}</a>
     <div className="course-head">
-      <div className="grow">
-        <div className="row" style=${{ gap: 10 }}><span className="dot" style=${{ width: 12, height: 12 }}></span><h1>${standardCourseName(c)}</h1></div>
-        <div className="row wrap small muted" style=${{ gap: '4px 14px', marginTop: 4 }}>
+      <div className="grow course-head-info">
+        <div className="course-title-row"><div className="course-title"><span className="dot"></span><h1>${standardCourseName(c)}</h1></div><${GradeBadge} info=${info} /></div>
+        <div className="course-meta small muted">
           ${c.code && html`<span>${String(c.code).split('.')[0]}</span>`}${sectionOf(c) && html`<span>Sec ${sectionOf(c)}</span>`}<span>${t('nCredits', { n: fmtT(c.credits) })}</span><${KindChip} course=${c} />
-          ${sem && html`<span>${semFull(state, sem)}</span>`}${c.instructor && html`<span>${t('instructor')}: ${c.instructor}</span>`}
+          ${sem && html`<span className="course-meta-long">${semFull(state, sem)}</span>`}${c.instructor && html`<span className="course-meta-long">${t('instructor')}: ${c.instructor}</span>`}
         </div>
         ${displayExamsFor(c, state, personal) && html`<div className="exam-detail small">
           ${examLine(displayExamsFor(c, state, personal), state.assessments.some(function (a) { return a.courseId === c.id && a.type === 'midterm' && C.isGraded(a); }))}
@@ -7934,7 +7986,7 @@ function CourseDetail(p) {
             return html`<span className="exam-detail-note tiny muted">${note}</span>`; })()}</div>`}
         ${(function () { var sec = RegData.section(c, state); if (!sec) return null;
           return html`<div className="small muted reg-sec">${t('reg.secLine', { s: sec.sec, w: regSectionText(sec) })}${sec.teachers && sec.teachers.length ? ' · ' + t('reg.teachers', { t: sec.teachers.join(', ') }) : ''}</div>`; })()}
-        <div className="row wrap" style=${{ marginTop: 12 }}>
+        <div className="course-target row wrap">
           ${gradingModeFor(c) === 'criterion' ? html`<${React.Fragment}>
             <label className="small" htmlFor="tg-sel" style=${{ fontWeight: 600 }}>${t('targetGrade')}</label>
             <select id="tg-sel" className="select" style=${{ width: 'auto', padding: '5px 10px' }} value=${c.target || ''} disabled=${!!c.finalGrade}
@@ -7949,9 +8001,8 @@ function CourseDetail(p) {
             <span className="tiny muted">%</span><//>`}
         </div>
       </div>
-      <div className="row head-actions" style=${{ alignItems: 'center', flexWrap:'wrap', gap:10 }}>
-        <${GradeBadge} info=${info} />
-        <div className="row wrap" style=${{ gap: 6 }}>
+      <div className="head-actions">
+        <div className="course-action-grid">
           <button className="btn sm" onClick=${function () { openModal('final', { courseId: c.id }); }}><${Icon} n="check" s=${15} />${c.finalGrade ? t('changeGrade') : t('recordGrade')}</button>
           <button className="btn sm" onClick=${function () { openModal('course', { id: c.id }); }}><${Icon} n="edit" s=${15} />${t('edit')}</button>
           <button className="btn sm icon danger" aria-label=${t('deleteX', { name: courseDisplayTitle(c) })} onClick=${function () { deleteCourse(c); }}><${Icon} n="trash" s=${16} /></button>
@@ -7962,8 +8013,7 @@ function CourseDetail(p) {
       ${!isCU(state)&&html`<${TuSourceCard} course=${c} state=${state} />`}
       ${!isCU(state)&&html`<${TuTbsScheduleReference} course=${c} state=${state} />`}
       ${!c.finalGrade&&html`<${ExamCompletionControls} course=${c} state=${state} personal=${personal} />`}
-      ${finalExamPassed(c, state, personal) && html`<${Banner} kind="info"><div><b>${t('gm.afterFinalT')}</b> ${t('gm.afterFinalP')}
-        <div style=${{ marginTop: 8 }}><button className="btn sm primary" onClick=${function () { openModal('final', { courseId: c.id }); }}>${t('recordGrade')}</button></div></div><//>`}
+      ${finalExamPassed(c, state, personal) && html`<${Banner} kind="info"><div className="course-grade-reminder"><div><b>${t('gm.afterFinalT')}</b><div className="small muted">${t('gm.afterFinalP')}</div></div><button className="btn sm primary" onClick=${function () { openModal('final', { courseId: c.id }); }}>${t('recordGrade')}</button></div><//>`}
       ${c.finalGrade ? html`<${Banner} kind="info"><div>${officialNote(c, state)}${impliedRange(c, state, c.finalGrade) ? html`<div className="small" style=${{ marginTop: 4 }}>${impliedText(impliedRange(c, state, c.finalGrade))}</div>` : ''}</div><//>` : html`<${GradingAndGap} course=${c} state=${state} sum=${sum} />`}
       <${GradeSummary} course=${c} state=${state} sum=${sum} info=${info} />
       <${AdvancedPolicy} key=${'policy-'+c.id} course=${c} state=${state} sum=${sum} />

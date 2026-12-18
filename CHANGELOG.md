@@ -1,3 +1,8 @@
+## 2026-12-18 — ChatGPT: concise grade status and mobile course detail
+
+- `public/index.html`: shorten post-final reminders in Thai and English; separate course title/grade, metadata, exam schedule and actions, with two-column score summary and reflowed assessment cards on mobile. Keep grade recording, all existing scores and other course actions unchanged.
+- `tests/smoke.mjs`: exercise the shorter reminder and mobile course detail at 320, 390 and 600px; `public/sw.js`: cache v25. Browser CI and owner approval required before merging/deploying.
+
 ## 2026-11-29 — ChatGPT: preserve campus during new-account signup
 
 - `public/index.html`: pass selected campus explicitly into email and OTP login, retain pending campus while account load retries, and honor the chosen campus for new accounts without importing guest records from a different campus. Existing account campus and archived records remain protected.
