@@ -427,6 +427,21 @@ async function run(browser, lang, width) {
   await page.getByTestId('exam-complete-fin').click();
   if(!(await page.evaluate(id=>GradeSpace.S.state.courses.find(c=>c.id===id).examCompleted.fin===true,examId)))errors.push('exam completion not saved');
   if(before!==await page.evaluate(id=>JSON.stringify(GradeSpace.S.state.assessments.filter(a=>a.courseId===id)),examId))errors.push('marking exam changed scores');
+  const reminder=page.locator('.course-grade-reminder');
+  if((await reminder.locator('b').innerText())!==(lang==='th'?'รอประกาศเกรด':'Awaiting grade'))errors.push('final reminder is not concise');
+  if(width===390){
+    for(const w of [320,390,600]){
+      await page.setViewportSize({width:w,height:900});
+      const layout=await page.locator('.course-detail').evaluate(root=>{
+        const rect=e=>e.getBoundingClientRect(), head=root.querySelector('.course-head'), title=root.querySelector('.course-title-row'), actions=root.querySelector('.course-action-grid');
+        const check=e=>e.scrollWidth<=e.clientWidth+2;
+        const nodes=[head,title,actions,...root.querySelectorAll('.exam-detail,.exam-status-panel,.summary-grid,.sum-cell,.arow,.alist-actions')].filter(e=>e&&e.clientWidth);
+        return {overflow:nodes.filter(e=>!check(e)).map(e=>e.className),stacked:rect(actions).top>=rect(title).bottom,columns:getComputedStyle(actions).gridTemplateColumns.split(' ').length,buttons:[...actions.querySelectorAll('button')].every(e=>rect(e).height>=44)};
+      });
+      if(layout.overflow.length||!layout.stacked||layout.columns!==3||!layout.buttons)errors.push('course detail layout at '+w+'px: '+JSON.stringify(layout));
+    }
+    await page.setViewportSize({width,height:900});
+  }
   await page.evaluate(()=>location.hash='dashboard');
   await page.getByTestId('study-priority').waitFor();
   if(await page.locator('.dashboard-upcoming-list').getByText('TEST-ROOM-B',{exact:false}).count())errors.push('completed exam still upcoming');
