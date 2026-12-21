@@ -1,3 +1,9 @@
+## 2026-12-21 — ChatGPT: reported semester GPA and reverse grade analysis
+
+- `public/index.html`: optional reported semester GPA in the semester editor, with bilingual dashboard/GPA/year views and term trend. GPA and course-grade evidence stay separate; GPAX and earned credits still come from recorded grades. Migrate the exact temporary reported-GPA semester-label convention on load. No schema change or real student course-grade changes.
+- `public/planning-core.js`: exact two-decimal credit-weighted grade combination solver; fixed recorded grades, editable allowed-grade assumptions, feasible label per course, exact count and per-label count bounds, up to 20 sample combinations, bounded work and explicit no-match/invalid responses. No probability or inferred official letter grades.
+- `tests/planning.mjs`, `tests/smoke.mjs`: weighted and rounding-boundary oracle, known/unknown grades, S/U and W exclusion, bilingual mobile/desktop edit and calculation, legacy annotation normalization. `public/sw.js`: cache v27.
+
 ## 2026-12-18 — ChatGPT: confirm course weights over 100%
 
 - `public/index.html`: per-course approval of the exact overweight total in assessment/category editors and in course details for existing/imported data. Changes to the total invalidate approval; cancel/undo supported. Treat approved totals as 100-point base plus extra credit (e.g. 150% = 100% + 50% bonus); never rescale grade thresholds. Unconfirmed totals pause automated grades/targets; official grades unchanged. Raw scores above their own max still require explicit extra credit.

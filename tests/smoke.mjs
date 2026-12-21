@@ -905,8 +905,53 @@ async function runNewCampusWithGuest(browser, requested) {
   return errors.length;
 }
 
+async function runReportedGpa(browser,lang,width) {
+  const errors=[],ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage();
+  const fixture=structuredClone(state),sem=fixture.semesters[0],base=fixture.courses[0];
+  fixture.settings.lang=lang;fixture.settings.thaiDefaultV=1;fixture.settings.currentSemesterId=sem.id;
+  fixture.semesters=[{...sem,kind:'s1',name:''}];fixture.years=fixture.years.filter(y=>y.id===sem.yearId);
+  const make=(id,name,grade,scale)=>({...base,id,semesterId:sem.id,code:'',section:'',name,credits:3,finalGrade:grade,scaleId:scale,customGrades:null});
+  fixture.courses=[make('og1','Fixture English','A','scale-th'),make('og2','Fixture Economics',null,'scale-th'),make('og3','Fixture Statistics',null,'scale-th'),make('og4','Fixture Accounting',null,'scale-th'),make('og5','Fixture Pass','S','scale-su'),make('og6','Fixture Withdrawn','W','scale-th')];
+  fixture.assessments=[];fixture.categories=[];
+  await page.addInitScript(d=>{window.__D=d;},fixture);
+  await page.route('**/*',route=>{
+    const u=route.request().url();
+    if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))return route.continue();
+    for(const [k,f] of Object.entries(LIBS))if(u.includes(k))return route.fulfill({path:f,contentType:'application/javascript'});
+    if(u.includes('supabase.js'))return route.fulfill({body:FAKE_SUPABASE,contentType:'application/javascript'});
+    return route.abort();
+  });
+  page.on('pageerror',e=>errors.push(e.message));
+  try{
+    await page.goto(PAGE);await page.locator('#au-e').fill('test@example.com');await page.locator('#au-e').press('Enter');
+    await page.getByTestId('official-gpa-edit').click();
+    const modal=page.getByRole('dialog'),input=page.getByTestId('official-gpa-input');
+    await input.fill('4.01');await modal.locator('.modal-foot .btn.primary').click();
+    if(!(await modal.isVisible()))errors.push('invalid GPA accepted');
+    await input.fill('3.63');await modal.locator('.modal-foot .btn.primary').click();
+    await page.waitForFunction(()=>GradeSpace.S.state.semesters[0].officialGpa===3.63);
+    if(!(await page.locator('.dashboard-summary').innerText()).includes('3.63'))errors.push('official GPA not visible on dashboard');
+    await page.evaluate(()=>location.hash='gpa');
+    const card=page.getByTestId('official-gpa');await card.waitFor();
+    const eco=card.locator('.og-assumption').filter({hasText:'Fixture Economics'});
+    for(const label of ['B','C+','C','D+','D','F'])await eco.getByRole('button',{name:'Fixture Economics '+label,exact:true}).click();
+    const count=card.getByTestId('official-combo-count');await count.waitFor();
+    if(!(await count.innerText()).match(/^7\s/))errors.push('expected exactly seven grade combinations');
+    if(!(await card.locator('.og-count').filter({has:page.getByText('A',{exact:true})}).first().innerText()).includes('1–3'))errors.push('wrong A count range');
+    if(await page.evaluate(()=>GradeSpace.S.state.courses.filter(c=>c.finalGrade).length!==3))errors.push('assumptions mutated recorded grades');
+    if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))errors.push('official GPA panel overflows');
+    if(!(await page.evaluate(()=>{const d=structuredClone(GradeSpace.S.state);delete d.semesters[0].officialGpa;d.semesters[0].name='เทอม 1 · GPA 3.63 (ประกาศแล้ว)';const n=GradeSpace.Store.normalize(d);return n.semesters[0].officialGpa===3.63&&n.semesters[0].name==='';})))errors.push('legacy GPA annotation not migrated');
+    await card.getByRole('button',{name:lang==='th'?'บันทึก GPA':'Record GPA',exact:true}).click();
+    await input.fill('');await modal.locator('.modal-foot .btn.primary').click();
+    await page.waitForFunction(()=>GradeSpace.S.state.semesters[0].officialGpa===null);
+  }catch(e){errors.push(String(e));}
+  await ctx.close();console.log('Reported GPA '+lang+' '+width+': '+(errors.join(' | ')||'none'));return errors.length;
+}
+
 const browser = await chromium.launch();
 let bad = 0;
+for(const [lang,width] of [['th',390],['en',1280]])bad+=await runReportedGpa(browser,lang,width);
+if(process.argv.includes('--reported-gpa-only')){await browser.close();process.exit(bad?1:0);}
 for (const lang of ['th', 'en']) for (const w of [390, 1280, 1800]) bad += await run(browser, lang, w);
 for (const lang of ['th', 'en']) for (const w of [390, 1280]) bad += await runTU(browser, lang, w);
 for (const w of [390, 1280]) bad += await runOTP(browser, w);

@@ -1100,6 +1100,15 @@ a.me-row:hover{background:var(--surface-2)}.me-row>.ic{color:var(--muted)}
 .weight-confirm-box .btn { align-self:flex-start; white-space:normal; min-height:40px; max-width:100%; }
 .weight-confirm-box .check { align-items:flex-start; }
 @media(max-width:560px){.weight-confirm-box .btn { align-self:stretch; justify-content:center; }}
+.og-dash-actions { margin: 12px 0; }
+.og-grade-buttons { display:flex; gap:5px; flex-wrap:wrap; }
+.og-grade-buttons .btn { min-width: 36px; padding: 5px 8px; }
+.og-counts { display:grid; grid-template-columns:repeat(auto-fit,minmax(64px,1fr)); gap:8px; }
+.og-count { border:1px solid var(--line); border-radius:10px; padding:8px; text-align:center; }
+.og-assumption { padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.og-possible { display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; justify-content:space-between; overflow-wrap:anywhere; }
+.og-possible > span { min-width:0; flex:1; }
+.og-possible > b { overflow-wrap:anywhere; }
 .thumb-badge { position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,.66); color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
 @media (max-width: 520px) { .scan-score .input { width: 54px; } .scan-row { gap: 8px; padding: 8px 12px; } }
 
@@ -1730,11 +1739,12 @@ var Calc = (function () {
     sems.forEach(function (s) {
       seen.push(s.id);
       var cs = coursesIn(state, [s.id]);
-      if (!cs.length) return;
+      var official=isNum(s.officialGpa)&&s.officialGpa>=0&&s.officialGpa<=4&&Math.abs(s.officialGpa*100-Math.round(s.officialGpa*100))<EPS?s.officialGpa:null;
+      if (!cs.length&&official==null) return;
       out.push({
         semester: s,
-        semC: gpaStats(cs, state, 'confirmed').gpa,
-        semE: gpaStats(cs, state, 'estimated').gpa,
+        semC: official!=null?official:gpaStats(cs, state, 'confirmed').gpa,
+        semE: official!=null?official:gpaStats(cs, state, 'estimated').gpa,
         cumC: gpaStats(coursesIn(state, seen), state, 'confirmed').gpa,
         cumE: gpaStats(coursesIn(state, seen), state, 'estimated').gpa
       });
@@ -1979,6 +1989,12 @@ var Store = (function () {
     s.settings.planner = Object.assign({}, base.settings.planner, (raw.settings && raw.settings.planner) || {});
     if (!Array.isArray(s.settings.planner.rows)) s.settings.planner.rows = [];
     healSpace(s);
+    s.semesters.forEach(function(sem){
+      var legacy=String(sem.name||'').match(/^เทอม ([12]) · GPA ([0-4]\.\d{2}) \(ประกาศแล้ว\)$/);
+      if(sem.officialGpa===undefined&&legacy&&sem.kind==='s'+legacy[1]&&Number(legacy[2])<=4){
+        sem.officialGpa=Number(legacy[2]);sem.name='';
+      }
+    });
     var N = function (v) { return Calc.toNum(v); };
     s.assessments.forEach(function (a) {
       a.weight = N(a.weight); a.max = N(a.max); a.score = N(a.score); a.predicted = N(a.predicted);
@@ -5076,6 +5092,8 @@ function TuGenEdModal(p) {
     })}
     <p className="tiny muted">${t('tuge.source')} <a href=${TU_GENED_SOURCE} target="_blank" rel="noopener noreferrer">↗</a></p><//>`;
 }
+Object.assign(I18N.en, {"og.title": "Reported semester GPA", "og.edit": "Record GPA", "og.analysis": "Possible grades", "og.gpa": "GPA announced by university", "og.inputHint": "Optional, 0.00–4.00. Leave blank to remove. This does not record individual grades.", "og.invalid": "Enter a GPA from 0 to 4 with at most two decimal places.", "og.reported": "Reported GPA", "og.pending": "Individual grades may still be pending.", "og.cumNote": "GPAX and earned credits still use recorded course grades; a rounded semester GPA alone is not enough for exact cumulative points.", "og.explain": "Every matching grade combination rounds to the reported GPA. Select allowed grades for each pending course; these are assumptions, not recorded grades.", "og.noGpa": "Record the university’s semester GPA to see the possible grades.", "og.reset": "Reset assumptions", "og.confirmed": "Recorded", "og.allowed": "Allowed grades", "og.excluded": "Excluded non-GPA courses: {n}", "og.invalidRows": "Check credits and official grade scales before analyzing.", "og.included": "{n} GPA courses · {c} credits", "og.none": "No combinations match. Check GPA, credits, courses and assumptions.", "og.empty": "Add at least one GPA-bearing course.", "og.complex": "Too many possibilities. Narrow the allowed grades and try again.", "og.total": "{n} matching combinations", "og.counts": "Possible number of each grade", "og.independent": "Ranges are independent; not all extremes happen together.", "og.perCourse": "Possible grades by course", "og.samples": "Example combinations ({n})", "og.more": "Showing the first {n} combinations, not a probability ranking.", "og.match": "Recorded grades match the announced GPA.", "og.mismatch": "Recorded grades do not match the announced GPA. Check the course list and credits.", "og.noProbability": "Possible does not mean equally likely. No probabilities are inferred.", "og.selectOne": "Select at least one allowed grade.", "og.other": "Choose semester"});
+Object.assign(I18N.th, {"og.title": "GPA ที่ประกาศแล้ว", "og.edit": "บันทึก GPA", "og.analysis": "วิเคราะห์เกรดที่เป็นไปได้", "og.gpa": "GPA ที่มหาวิทยาลัยประกาศ", "og.inputHint": "ไม่บังคับ 0.00–4.00 เว้นว่างเพื่อลบค่า ไม่ได้บันทึกเกรดรายวิชา", "og.invalid": "กรอก GPA ระหว่าง 0–4 ทศนิยมไม่เกิน 2 ตำแหน่ง", "og.reported": "GPA ประกาศแล้ว", "og.pending": "เกรดรายวิชาอาจยังไม่ประกาศ", "og.cumNote": "GPAX และหน่วยกิตสะสมยังอิงเกรดรายวิชาที่บันทึกแล้ว เพราะ GPA เทอมที่ปัดเศษไม่เพียงพอสำหรับคำนวณคะแนนสะสมที่แน่นอน", "og.explain": "ทุกชุดเกรดด้านล่างเมื่อถ่วงหน่วยกิตและปัดทศนิยมจะได้ GPA ที่ประกาศ เลือกเกรดที่ยอมรับได้ในแต่ละวิชาเป็นสมมติฐาน ไม่ใช่เกรดจริง", "og.noGpa": "บันทึก GPA ที่มหาวิทยาลัยประกาศเพื่อดูเกรดที่เป็นไปได้", "og.reset": "ล้างสมมติฐาน", "og.confirmed": "บันทึกเกรดแล้ว", "og.allowed": "เกรดที่เป็นไปได้", "og.excluded": "ไม่นับ GPA: {n} วิชา", "og.invalidRows": "ตรวจสอบหน่วยกิตและเกณฑ์เกรดจริงก่อนวิเคราะห์", "og.included": "{n} วิชาที่นับ GPA · {c} หน่วยกิต", "og.none": "ไม่พบชุดเกรดที่ตรงกัน ตรวจสอบ GPA หน่วยกิต รายวิชา และสมมติฐาน", "og.empty": "เพิ่มวิชาที่นับ GPA อย่างน้อยหนึ่งวิชา", "og.complex": "มีชุดเกรดมากเกินไป ลองจำกัดเกรดในแต่ละวิชา", "og.total": "{n} ชุดเกรดที่เป็นไปได้", "og.counts": "จำนวนที่เป็นไปได้ของแต่ละเกรด", "og.independent": "ช่วงจำนวนแต่ละเกรดเป็นอิสระกัน ไม่จำเป็นต้องเกิดพร้อมกัน", "og.perCourse": "เกรดที่เป็นไปได้รายวิชา", "og.samples": "ตัวอย่างชุดเกรด ({n} ชุด)", "og.more": "แสดง {n} ชุดแรก ไม่ใช่การจัดอันดับความน่าจะเป็น", "og.match": "เกรดรายวิชาที่บันทึกตรงกับ GPA ที่ประกาศ", "og.mismatch": "เกรดที่บันทึกไม่ตรงกับ GPA ที่ประกาศ ตรวจสอบรายวิชาและหน่วยกิต", "og.noProbability": "เป็นไปได้ ไม่ได้แปลว่ามีโอกาสเท่ากัน ระบบไม่ได้ประมาณความน่าจะเป็น", "og.selectOne": "เลือกอย่างน้อยหนึ่งเกรด", "og.other": "เลือกภาคเรียน"});
 function t(k, v) {
   // Thammasat overrides: keys ending in "@tu" replace Chula/MyCourseVille wording.
   var s = I18N[LANG] && (!isCU() && I18N[LANG][k + '@tu'] || I18N[LANG][k]);
@@ -7389,7 +7407,7 @@ function Dashboard(p) {
   var allUpcoming=examEvents;
   var next = upcoming.find(function (x) { return x.d >= 0; });
   var tr = C.trend(state), maxPts = C.maxPoints(C.gradesFor(null, state)) || 4;
-  var hasTrend = tr.some(function (x) { return x.cumE != null; });
+  var hasTrend = tr.some(function (x) { return x.cumE != null||x.semE!=null; });
   var inProg = courses.filter(function (c) { return !c.finalGrade; }).length;
   return html`<div>
     <div className="page-head">
@@ -7406,13 +7424,17 @@ function Dashboard(p) {
     </div>
     <${TuAcademicOverview} state=${state} />
     <div className=${"metrics dashboard-summary" + (showNextTerm(state,cur) ? " has-plan" : "")}>
-      <${Metric} hero=${true} label=${t('curSemGPA')} tip=${t('tip.semGPA')} value=${gpaValue(semC.gpa, semE.gpa)} extra=${t('gpa.coverage', {n:(semC.gpa == null ? semE : semC).gpaCount,c:fmtT((semC.gpa == null ? semE : semC).gpaCredits)})}
-        sub=${semC.gpa == null ? (semE.gpa != null ? t('gpa.estOnly') : t('confirmedOfN', { a: semC.confirmedCount, n: courses.length }))
+      <${Metric} hero=${true} label=${t('curSemGPA')} tip=${t('tip.semGPA')} value=${officialGpaOf(cur)!=null?fmt(officialGpaOf(cur)):gpaValue(semC.gpa, semE.gpa)} extra=${officialGpaOf(cur)!=null?t('og.reported'):t('gpa.coverage', {n:(semC.gpa == null ? semE : semC).gpaCount,c:fmtT((semC.gpa == null ? semE : semC).gpaCredits)})}
+        sub=${officialGpaOf(cur)!=null?t('og.pending'):semC.gpa == null ? (semE.gpa != null ? t('gpa.estOnly') : t('confirmedOfN', { a: semC.confirmedCount, n: courses.length }))
           : semE.gpa != null && Math.abs(semE.gpa - semC.gpa) > 1e-9 ? t('estX', { x: fmt(semE.gpa) }) : t('confirmedOfN', { a: semC.confirmedCount, n: courses.length })} />
       <${Metric} label=${t('cumGPA')} tip=${t('tip.cumGPA')} value=${gpaValue(cumC.gpa, cumE.gpa)} extra=${t('gpa.coverage', {n:(cumC.gpa == null ? cumE : cumC).gpaCount,c:fmtT((cumC.gpa == null ? cumE : cumC).gpaCredits)})}
         sub=${cumC.gpa == null ? (cumE.gpa != null ? t('gpa.estOnly') : t('officialOnly'))
           : cumE.gpa != null && Math.abs(cumE.gpa - cumC.gpa) > 1e-9 ? t('estX', { x: fmt(cumE.gpa) }) : t('officialOnly')} />
       ${showNextTerm(state, cur) && html`<${StudyPlanPanel} state=${state} compact=${true} />`}
+    </div>
+    <div className="row wrap og-dash-actions">
+      <button className="btn sm" data-testid="official-gpa-edit" onClick=${function(){openModal('semester',{id:cur.id});}}><${Icon} n="edit" s=${14}/>${t('og.edit')}</button>
+      ${officialGpaOf(cur)!=null&&html`<a className="btn sm primary" href="#gpa" onClick=${function(){setTimeout(function(){document.querySelector('[data-testid=official-gpa]')?.scrollIntoView({block:'start'});},150);}}>${t('og.analysis')} ›</a>`}
     </div>
     <div className="dash-facts">
       <span><span className="lbl-l">${t('dash.courses', { n: courses.length, p: inProg })}</span><span className="lbl-s">${t('dash.coursesS', { n: courses.length, p: inProg })}</span></span>
@@ -7522,7 +7544,7 @@ function YearsPage(p) {
             return html`<div key=${s.id} className="sem">
               <div className="sem-head">
                 <h4 className="grow">${semName(s)}</h4>
-                <div className="stat-inline"><span>${t('semGPA')} <b>${sc.gpa != null ? fmt(sc.gpa) : '–'}</b></span>
+                <div className="stat-inline"><span>${officialGpaOf(s)!=null?t('og.reported'):t('semGPA')} <b>${officialGpaOf(s)!=null?fmt(officialGpaOf(s)):sc.gpa != null ? fmt(sc.gpa) : '–'}</b></span>
                   ${se.gpa != null && (sc.gpa == null || Math.abs(se.gpa - sc.gpa) > 1e-9) && html`<span>${t('est')} <b>${fmt(se.gpa)}</b></span>`}
                   <span>${t('nCredits', { n: fmtT(C.sum(cs.map(function (c) { return toNum(c.credits) || 0; }))) })}</span></div>
                 <div className="row" style=${{ gap: 2 }}>
@@ -8310,11 +8332,67 @@ function ReverseSemesterPlanner(p) {
   return html`<section data-testid="reverse-gpa" className="section card pad"><div className="section-head"><h2>${t('plan.reverse')}</h2></div><p className="small muted">${t('plan.reverseHint')}</p><div className="row wrap"><label className="label">${t('plan.gpaTarget')}</label><${NumCell} label=${t('plan.gpaTarget')} value=${target} onChange=${setTarget} style=${{width:100}} /></div>
   ${valid?(scenarios.length?html`<div className="stack">${scenarios.map(function(x,j){return html`<div key=${j} className="card pad"><b>GPA ${fmt(x.gpa)}</b>${courses.map(function(c,i){return html`<div key=${c.id} className="row between small"><span>${courseDisplayTitle(c)}</span><b>${x.labels[i]}</b></div>`;})}</div>`;})}</div>`:html`<p className="small muted">${t('plan.unreachable')}</p>`):null}</section>`;
 }
+function officialGpaOf(semester){
+  var v=semester&&semester.officialGpa;
+  return isNum(v)&&v>=0&&v<=4&&Math.abs(v*100-Math.round(v*100))<1e-8?v:null;
+}
+function OfficialGpaCard(p) {
+  var state=p.state,sem=curSemester(state),gpa=officialGpaOf(sem);
+  var st=useState({}),filters=st[0],setFilters=st[1];
+  var courses=sem?sortCourses(state.courses.filter(function(c){return c.semesterId===sem.id;})):[];
+  var rows=[],excluded=0,invalid=false;
+  courses.forEach(function(c){
+    var cr=toNum(c.credits),scale=C.gradesFor(c,state),grades=scale.filter(function(g){return g.gpa!==false&&isNum(g.points);}).sort(function(a,b){return b.points-a.points;});
+    var confirmed=c.finalGrade?C.outcomeMeta(c.finalGrade,c,state):null;
+    if(c.finalGrade&&!confirmed){invalid=true;return;}
+    if(confirmed&&!confirmed.gpa||!confirmed&&(isSUCourse(c)||scale.length&&scale.every(function(g){return g.gpa===false;}))){excluded++;return;}
+    if(!confirmed&&!grades.length){invalid=true;return;}
+    if(cr===0){excluded++;return;}
+    if(cr==null||cr<0){invalid=true;return;}
+    if(confirmed&&!isNum(confirmed.points)){invalid=true;return;}
+    var options=confirmed?[{label:confirmed.label,points:confirmed.points}]:grades;
+    var key=sem.id+':'+c.id, chosen=filters[key];
+    rows.push({course:c,credits:cr,confirmed:!!confirmed,all:options,key:key,options:chosen&&!confirmed?options.filter(function(g){return chosen.indexOf(g.label)>=0;}):options});
+  });
+  var result=React.useMemo(function(){return gpa==null||invalid?null:GSPlanning.reportedScenarios(rows,gpa);},[state,sem&&sem.id,gpa,filters,invalid]);
+  if(!sem)return null;
+  var complete=rows.length>0&&rows.every(function(r){return r.confirmed;});
+  return html`<section data-testid="official-gpa" className="section card pad stack">
+    <div className="section-head"><h2>${t('og.title')}</h2><button className="btn sm" onClick=${function(){openModal('semester',{id:sem.id});}}>${t('og.edit')}</button></div>
+    <${SemesterSelect} state=${state} value=${sem.id} label=${t('og.other')} onChange=${function(v){update(function(d){d.settings.currentSemesterId=v;});}}/>
+    ${gpa==null?html`<p className="small muted">${t('og.noGpa')}</p>`:html`
+      <div className="row wrap"><strong className="num" style=${{fontSize:28}}>${fmt(gpa)}</strong><span className="small muted">${t('og.reported')}</span></div>
+      <p className="small muted">${t('og.cumNote')}</p>
+      <h3>${t('og.analysis')}</h3><p className="small muted">${t('og.explain')}</p>
+      <div className="small muted">${t('og.included',{n:rows.length,c:fmtT(rows.reduce(function(n,r){return n+r.credits;},0))})} · ${t('og.excluded',{n:excluded})}</div>
+      ${rows.some(function(r){return !r.confirmed;})&&html`<details className="og-filter" open=${true}><summary>${t('og.allowed')}</summary>
+        ${rows.filter(function(r){return !r.confirmed;}).map(function(r){return html`<div key=${r.key} className="og-assumption">
+          <div className="row wrap"><b>${courseDisplayTitle(r.course)}</b><span className="tiny muted">${t('nCredits',{n:fmtT(r.credits)})}</span></div>
+          <div className="og-grade-buttons">${r.all.map(function(g){var on=r.options.some(function(o){return o.label===g.label;});return html`<button key=${g.label} type="button" aria-pressed=${on} aria-label=${courseDisplayTitle(r.course)+' '+g.label} className=${'btn sm'+(on?' primary':' ghost')} onClick=${function(){var current=r.options.map(function(o){return o.label;});var next=on?current.filter(function(l){return l!==g.label;}):current.concat(g.label);setFilters(function(old){return Object.assign({},old,{[r.key]:next});});}}>${g.label}</button>`;})}</div>
+        </div>`;})}
+        <button className="btn ghost sm" onClick=${function(){setFilters({});}}>${t('og.reset')}</button>
+      </details>`}
+      ${invalid?html`<${Banner} kind="bad">${t('og.invalidRows')}<//>`:result&&result.status==='ok'?html`
+        ${complete&&html`<${Banner} kind="ok">${t('og.match')}<//>`}
+        <h3 data-testid="official-combo-count">${t('og.total',{n:(result.capped?'≥':'')+result.count.toLocaleString()})}</h3>
+        <h4>${t('og.counts')}</h4><div className="og-counts">${result.counts.map(function(v){return html`<div key=${v.label} className="og-count"><span className="small muted">${v.label}</span><div className="num"><b>${v.min===v.max?v.min:v.min+'–'+v.max}</b></div></div>`;})}</div>
+        <p className="tiny muted">${t('og.independent')}</p>
+        <h4>${t('og.perCourse')}</h4>
+        ${rows.map(function(r,i){return html`<div key=${r.key} className="og-possible"><span>${courseDisplayTitle(r.course)}${r.confirmed&&html`<span className="tiny muted"> · ${t('og.confirmed')}</span>`}</span><b>${result.possible[i].join(' / ')}</b></div>`;})}
+        <details><summary>${t('og.samples',{n:result.samples.length})}</summary>
+          ${result.count>result.samples.length&&html`<p className="tiny muted">${t('og.more',{n:result.samples.length})}</p>`}
+          <div className="stack">${result.samples.map(function(v,i){return html`<div key=${i} className="card pad">${rows.map(function(r,j){return html`<div key=${r.key} className="og-possible small"><span>${courseDisplayTitle(r.course)}</span><b>${v.labels[j]}</b></div>`;})}</div>`;})}</div>
+        </details><p className="tiny muted">${t('og.noProbability')}</p>
+      `:result&&html`<${Banner} kind="bad">${complete&&result.status==='none'?t('og.mismatch'):t('og.'+(result.status==='invalid'?'invalidRows':result.status))}<//>`}
+    `}
+  </section>`;
+}
+
 function GPAPage(p) {
   var state = p.state, mode = state.settings.gpaMode === 'estimated' ? 'estimated' : 'confirmed';
   var cum = C.cumulativeStats(state, mode), cumC = C.cumulativeStats(state, 'confirmed');
   var tr = C.trend(state), maxPts = C.maxPoints(C.gradesFor(null, state)) || 4;
-  var hasTrend = tr.some(function (x) { return x[mode === 'estimated' ? 'cumE' : 'cumC'] != null; });
+  var hasTrend = tr.some(function (x) { return x[mode === 'estimated' ? 'cumE' : 'cumC'] != null||x[mode === 'estimated' ? 'semE' : 'semC']!=null; });
   return html`<div>
     <div className="page-head"><div><h1>${t('nav.gpa')}</h1><p>${t('gpaSub')}</p></div>
       <${Seg} label=${t('gpaMode')} value=${mode} onChange=${function (v) { update(function (d) { d.settings.gpaMode = v; }); }}
@@ -8331,6 +8409,7 @@ function GPAPage(p) {
       <${Metric} label=${t('targetCGPA')} value=${isNum(state.settings.targetCGPA) ? fmt(state.settings.targetCGPA) : '–'}
         sub=${isNum(state.settings.targetCGPA) && cum.gpa != null ? (cum.gpa >= state.settings.targetCGPA - 1e-9 ? t('aboveTarget') : t('belowTargetBy', { n: fmt(state.settings.targetCGPA - cum.gpa) })) : t('setBelow')} />
     </div>
+    <${OfficialGpaCard} state=${state} />
     <${WhatIfCard} state=${state} />
     ${!isCU(state) && html`<${TuRulesCard} state=${state} />`}
     <div className="section card pad">
@@ -8351,7 +8430,7 @@ function GPAPage(p) {
               var ss = C.semesterStats(state, s.id, mode);
               var cu = C.gpaStats(C.coursesIn(state, seen), state, mode);
               out.push(html`<tr key=${s.id}><td style=${{ paddingLeft: 26 }}>${semName(s)}</td><td className="r">${C.coursesIn(state, [s.id]).length}</td>
-                <td className="r">${ss.gpa != null ? fmt(ss.gpa) : '–'}</td><td className="r">${fmtT(ss.gpaCredits)}</td><td className="r">${fmtT(ss.earned)}</td><td className="r">${cu.gpa != null ? fmt(cu.gpa) : '–'}</td></tr>`);
+                <td className="r">${officialGpaOf(s)!=null?html`<b>${fmt(officialGpaOf(s))}</b><div className="tiny muted">${t('og.reported')}</div>`:ss.gpa != null ? fmt(ss.gpa) : '–'}</td><td className="r">${fmtT(ss.gpaCredits)}</td><td className="r">${fmtT(ss.earned)}</td><td className="r">${cu.gpa != null ? fmt(cu.gpa) : '–'}</td></tr>`);
             });
           });
           return out;
@@ -8535,12 +8614,16 @@ function SemesterModal(p) {
   var ys = useState(s ? s.yearId : (o.yearId || (state.years[0] && state.years[0].id) || '')), yearId = ys[0], setYearId = ys[1];
   var ks = useState(s ? s.kind : 's1'), kind = ks[0], setKind = ks[1];
   var ns = useState(s ? s.name : ''), name = ns[0], setName = ns[1];
+  var gs = useState(s&&officialGpaOf(s)!=null?String(officialGpaOf(s)):''), reported=gs[0],setReported=gs[1];
+  var ge = useState(null),gpaErr=ge[0],setGpaErr=ge[1];
   var es = useState(null), err = es[0], setErr = es[1];
   var save = function () {
+    var raw=reported.trim(), gpa=raw===''?null:Number(raw);
+    if(raw!==''&&(!/^\d(?:\.\d{1,2})?$/.test(raw)||gpa<0||gpa>4)){setGpaErr(t('og.invalid'));return;}
     if (kind === 'custom' && !name.trim()) { setErr(t('err.required')); return; }
     if (!yearId) { setErr(t('err.pickYear')); return; }
-    if (s) update(function (d) { var x = d.semesters.find(function (k) { return k.id === s.id; }); x.kind = kind; x.name = name.trim(); x.yearId = yearId; });
-    else update(function (d) { var ns2 = { id: Store.uid('s-'), yearId: yearId, kind: kind, name: name.trim() }; d.semesters.push(ns2); if (!d.settings.currentSemesterId) d.settings.currentSemesterId = ns2.id; });
+    if (s) update(function (d) { var x = d.semesters.find(function (k) { return k.id === s.id; }); x.kind = kind; x.name = name.trim(); x.yearId = yearId; x.officialGpa=gpa; });
+    else update(function (d) { var ns2 = { id: Store.uid('s-'), yearId: yearId, kind: kind, name: name.trim(), officialGpa:gpa }; d.semesters.push(ns2); if (!d.settings.currentSemesterId) d.settings.currentSemesterId = ns2.id; });
     toast(t('saved')); closeModal();
   };
   return html`<${Modal} title=${s ? t('editSemester') : t('addSemester')} onClose=${closeModal} onEnter=${save} foot=${html`
@@ -8551,6 +8634,8 @@ function SemesterModal(p) {
       options=${['s1', 's2', 'summer', 'custom'].map(function (k) { return { v: k, l: t('sem.' + k) }; })} /><//>
     <${Field} label=${kind === 'custom' ? t('semNameL') : t('semNameOpt')} id="s-n" req=${kind === 'custom'} error=${err} hint=${kind !== 'custom' ? t('semNameHint', { d: t('sem.' + kind) }) : null}>
       <input id="s-n" className=${'input' + (err ? ' err' : '')} value=${name} placeholder=${kind === 'custom' ? t('semNamePh') : t('sem.' + kind)} onChange=${function (e) { setName(e.target.value); setErr(null); }} /><//>
+    <${Field} label=${t('og.gpa')} id="official-gpa-input" hint=${t('og.inputHint')} error=${gpaErr}>
+      <input data-testid="official-gpa-input" id="official-gpa-input" className=${'input'+(gpaErr?' err':'')} inputMode="decimal" value=${reported} placeholder="3.63" onChange=${function(e){setReported(e.target.value);setGpaErr(null);}}/><//>
   <//>`;
 }
 function CourseModal(p) {
@@ -9708,6 +9793,7 @@ function commandItems(state) {
   var items = NAV.map(function (n) { var k = 'nav.' + (n.key || n.id); return { g: 'cmd.gPages', icon: n.icon, label: t(k), meta2: both(k), run: function () { location.hash = n.id; } }; });
   items = items.concat([
     { g: 'cmd.gActions', icon: 'spark', label: t('ai.btn'), meta2: both('ai.btn') + ' chatgpt claude', run: function () { openModal('chat', {}); } },
+    cur && {g:'cmd.gActions',icon:'edit',label:t('og.edit'),meta2:both('og.edit'),run:function(){openModal('semester',{id:cur.id});}},
     { g: 'cmd.gActions', icon: 'trend', label: t('wi.link'), meta2: both('wi.link') + ' what if gpa', run: function () { location.hash = 'gpa'; setTimeout(function () { var el = document.querySelector('[data-testid=whatif]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 120); } },
     { g: 'cmd.gActions', icon: 'clipboard', label: t('askai.title'), meta2: both('askai.title') + ' chatgpt claude gemini', run: function () { openModal('askAi', {}); } },
     { g: 'cmd.gActions', icon: 'plus', label: t('addCourse'), meta2: both('addCourse'), run: function () { openModal('course', { semesterId: cur && cur.id }); } },

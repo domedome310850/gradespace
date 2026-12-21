@@ -87,5 +87,63 @@
     }
     return out;
   }
-  return {active,compare,evaluate,range,scenarios};
+  // Exact two-decimal reported GPA, not a minimum target. Credit-weighted
+  // integer quality points avoid binary floating-point rounding at x.xx5.
+  function reportedScenarios(rows,target,limit=20){
+    const unit=1000000, cap=1000000000, budget=300000;
+    if(!finite(target)||target<0||target>4||Math.abs(target*100-Math.round(target*100))>EPS)
+      return {status:'invalid'};
+    if(!rows.length)return {status:'empty'};
+    const scaled=x=>Math.round(x*unit);
+    const precise=x=>finite(x)&&Math.abs(x*1000-Math.round(x*1000))<EPS;
+    if(rows.some(r=>!precise(r.credits)||r.credits<=0||!Array.isArray(r.options)||
+      new Set(r.options.map(g=>g.label)).size!==r.options.length||r.options.some(g=>!g.label||!precise(g.points)||g.points<0||g.points>4)))return {status:'invalid'};
+    if(rows.some(r=>!r.options.length))return {status:'none'};
+    const credits=rows.reduce((s,r)=>s+Math.round(r.credits*1000),0)/1000;
+    const labels=[...new Set(rows.flatMap(r=>r.options.slice().sort((a,b)=>b.points-a.points).map(g=>g.label)))];
+    labels.sort((a,b)=>Math.max(...rows.flatMap(r=>r.options.filter(g=>g.label===b).map(g=>g.points)))-
+      Math.max(...rows.flatMap(r=>r.options.filter(g=>g.label===a).map(g=>g.points))));
+    const opts=rows.map(r=>r.options.filter((g,i,a)=>a.findIndex(x=>x.label===g.label&&x.points===g.points)===i)
+      .map(g=>({label:g.label,k:labels.indexOf(g.label),qp:scaled(r.credits*g.points)})).sort((a,b)=>b.qp-a.qp));
+    const creditUnits=Math.round(credits*1000);
+    const lower=Math.max(0,(Math.round(target*100)*2-1)*creditUnits*5);
+    const upper=(Math.round(target*100)*2+1)*creditUnits*5-1;
+    const n=rows.length, lo=Array(n+1).fill(0), hi=Array(n+1).fill(0);
+    for(let i=n-1;i>=0;i--){lo[i]=lo[i+1]+Math.min(...opts[i].map(o=>o.qp));hi[i]=hi[i+1]+Math.max(...opts[i].map(o=>o.qp));}
+    const memo=Array.from({length:n},()=>new Map());let work=0;
+    const zero=labels.map(()=>0), endless=Symbol('budget');
+    function solve(i,qp){
+      if(qp+lo[i]>upper||qp+hi[i]<lower)return null;
+      if(i===n)return {count:1,min:zero,max:zero};
+      if(memo[i].has(qp))return memo[i].get(qp);
+      if(++work>budget)throw endless;
+      let result=null;
+      for(const o of opts[i]){
+        const child=solve(i+1,qp+o.qp);if(!child)continue;
+        const min=child.min.map((v,j)=>v+(j===o.k?1:0)),max=child.max.map((v,j)=>v+(j===o.k?1:0));
+        if(!result)result={count:child.count,min,max};
+        else{result.count=Math.min(cap,result.count+child.count);result.min=result.min.map((v,j)=>Math.min(v,min[j]));result.max=result.max.map((v,j)=>Math.max(v,max[j]));}
+      }
+      memo[i].set(qp,result);return result;
+    }
+    try{
+      const root=solve(0,0);if(!root)return {status:'none',credits};
+      const possible=rows.map(()=>new Set()),seen=rows.map(()=>new Set());
+      function collect(i,qp){
+        if(i===n||seen[i].has(qp))return;seen[i].add(qp);
+        for(const o of opts[i])if(solve(i+1,qp+o.qp)){possible[i].add(o.label);collect(i+1,qp+o.qp);}
+      }
+      collect(0,0);const samples=[];
+      function sample(i,qp,path){
+        if(samples.length>=limit)return;
+        if(i===n){samples.push({labels:path,gpa:qp/unit/credits});return;}
+        for(const o of opts[i])if(solve(i+1,qp+o.qp))sample(i+1,qp+o.qp,[...path,o.label]);
+      }
+      sample(0,0,[]);
+      return {status:'ok',credits,count:root.count,capped:root.count===cap,
+        counts:labels.map((label,i)=>({label,min:root.min[i],max:root.max[i]})),
+        possible:possible.map(s=>[...s]),samples};
+    }catch(e){if(e===endless)return {status:'complex'};throw e;}
+  }
+  return {active,compare,evaluate,range,scenarios,reportedScenarios};
 });

@@ -33,7 +33,30 @@ function run(read,URLCtor=URL) {
   const scenarios=P.scenarios(fixed,courses,opts,3.5);
   check('reverse GPA feasible scenarios',scenarios.length>0&&scenarios.every(x=>x.gpa>=3.5));
   check('unreachable GPA',P.scenarios(fixed,courses,opts,4).length===0);
+  const standard=['A','B+','B','C+','C','D+','D','F'].map((label,i)=>({label,points:i===7?0:4-i*.5}));
+  const reportRows=Array.from({length:4},()=>({credits:3,options:standard}));
+  reportRows[0].options=standard.slice(0,1);reportRows[1].options=standard.slice(0,2);
+  const matched=P.reportedScenarios(reportRows,3.63);
+  check('reported 3.63 exact rounded match: seven combinations',matched.status==='ok'&&matched.count===7&&matched.samples.length===7&&matched.samples.every(x=>x.gpa===3.625));
+  check('grade count ranges include known A',matched.counts.find(x=>x.label==='A').min===1&&matched.counts.find(x=>x.label==='A').max===3&&matched.counts.find(x=>x.label==='B+').max===3);
+  check('only feasible grade labels appear per course',matched.possible[0].join()==='A'&&matched.possible[1].includes('B+')&&!matched.possible[2].includes('C'));
+  check('reported GPA upper rounding edge excluded',P.reportedScenarios([{credits:1,options:[{label:'X',points:3.635}]}],3.63).status==='none');
+  check('reported GPA lower rounding edge included',P.reportedScenarios([{credits:1,options:[{label:'X',points:3.625}]}],3.63).status==='ok');
+  check('reported GPA weighted fractional credits',P.reportedScenarios([{credits:1.5,options:[standard[0]]},{credits:3,options:[standard[1]]}],3.67).count===1);
+  check('reported GPA 0 and 4 valid',P.reportedScenarios([{credits:1,options:standard}],0).count===1&&P.reportedScenarios([{credits:1,options:standard}],4).count===1);
+  check('unreachable and empty GPA assumptions',P.reportedScenarios([{credits:3,options:[]}],3.63).status==='none'&&P.reportedScenarios([],3.63).status==='empty');
+  check('sample cap never truncates number of cases',P.reportedScenarios(reportRows,3.63,2).count===7&&P.reportedScenarios(reportRows,3.63,2).samples.length===2);
+  // Brute-force oracle for varied weights and every rounded GPA.
+  const weighted=[{credits:1.5,options:standard.slice(0,3)},{credits:2,options:standard.slice(1,5)},{credits:3,options:standard.slice(0,5)}];
+  const oracle=new Map();
+  for(const a of weighted[0].options)for(const b of weighted[1].options)for(const c of weighted[2].options){
+    const q=(1.5*a.points+2*b.points+3*c.points)/6.5;
+    const k=Math.round(q*100+1e-9)/100;oracle.set(k,(oracle.get(k)||0)+1);
+  }
+  check('exact solver agrees with brute-force weighted oracle',[...oracle].every(([g,n])=>P.reportedScenarios(weighted,g).count===n));
   state.assessments=sum.rows.map(r=>({...r.a,courseId:c.id,max:r.max,weight:r.w,status:'graded'}));
+  const reportState={...state,years:[{id:'y'}],semesters:[{id:'s1',yearId:'y',officialGpa:3.63}],courses:[{...c,semesterId:'s1',finalGrade:'A'}]};
+  check('reported semester trend does not overwrite cumulative course GPA',C.trend(reportState)[0].semC===3.63&&C.trend(reportState)[0].cumC===4);
   check('legacy weighted score unchanged',C.courseSummary(c,state).earned===66);
   check('advanced final result integrated',C.courseGrade({...c,advancedPolicy:{drops:{q:1},bonus:6}},state).label==='A');
   check('official grade immutable',C.courseGrade({...c,finalGrade:'D',advancedPolicy:{bonus:100}},state).label==='D');
