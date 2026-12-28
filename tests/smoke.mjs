@@ -987,13 +987,13 @@ async function runMissingMaxAndBackup(browser,lang,width) {
     if(!/^gradespace-backup-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()))errors.push('unexpected backup filename '+dl.suggestedFilename());
     const backup=structuredClone(fixture);backup.courses[0].name='Restored Finance';
     await box.getByTestId('import-json').locator('input[type=file]').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
-    const dialog=page.getByRole('dialog');await dialog.waitFor();
+    const dialog=page.locator('.modal[role=dialog]');await dialog.waitFor();
     await dialog.locator('.modal-foot .btn.danger').click();
     await page.waitForFunction(()=>GradeSpace.S.state.courses.some(c=>c.name==='Restored Finance'));
     await dialog.waitFor({state:'hidden'});
     await box.getByTestId('import-json').locator('input[type=file]').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('not json')});
     await page.getByText(lang==='th'?'ไฟล์นี้ไม่ใช่ข้อมูลสำรองของ GradeSpace':'That file isn’t a GradeSpace backup.').first().waitFor();
-    if(await page.getByRole('dialog').count())errors.push('invalid backup opened a confirmation');
+    if(await dialog.count())errors.push('invalid backup opened a confirmation');
     if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))errors.push('settings overflow with backup section');
   }catch(e){errors.push(String(e));}
   await ctx.close();console.log('Missing max + backup '+lang+' '+width+': '+(errors.join(' | ')||'none'));return errors.length;
