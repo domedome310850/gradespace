@@ -948,9 +948,59 @@ async function runReportedGpa(browser,lang,width) {
   await ctx.close();console.log('Reported GPA '+lang+' '+width+': '+(errors.join(' | ')||'none'));return errors.length;
 }
 
+// Template items without a max score must never be reported as "secured"; backups are reachable from Settings.
+async function runMissingMaxAndBackup(browser,lang,width) {
+  const errors=[],ctx=await browser.newContext({viewport:{width,height:900},acceptDownloads:true}),page=await ctx.newPage();
+  const fixture=structuredClone(state),sem=fixture.semesters[0],base=fixture.courses[0];
+  fixture.settings.lang=lang;fixture.settings.thaiDefaultV=1;fixture.settings.currentSemesterId=sem.id;
+  const id='nomax';
+  fixture.courses=[{...base,id,semesterId:sem.id,code:'',section:'',name:'Fixture Finance',credits:3,finalGrade:null,scaleId:'scale-th',customGrades:null,gradingMode:'criterion',gradingUser:true,advancedPolicy:{},approvedWeightTotal:null}];
+  fixture.categories=[];
+  fixture.assessments=[
+    {id:id+'-m',courseId:id,name:'Midterm',type:'midterm',status:'graded',max:40,score:32,weight:30,work:'individual'},
+    {id:id+'-f',courseId:id,name:'Final',type:'final',status:'pending',max:null,score:null,weight:40,work:'individual'},
+    {id:id+'-h',courseId:id,name:'Homework',type:'assignment',status:'pending',max:null,score:null,weight:20,work:'individual'},
+    {id:id+'-a',courseId:id,name:'Attendance',type:'attendance',status:'pending',max:null,score:null,weight:10,work:'individual'}];
+  await page.addInitScript(d=>{window.__D=d;},fixture);
+  await page.route('**/*',route=>{
+    const u=route.request().url();
+    if(u.startsWith('file:')||u.startsWith('data:')||u.startsWith('blob:'))return route.continue();
+    for(const [k,f] of Object.entries(LIBS))if(u.includes(k))return route.fulfill({path:f,contentType:'application/javascript'});
+    if(u.includes('supabase.js'))return route.fulfill({body:FAKE_SUPABASE,contentType:'application/javascript'});
+    return route.abort();
+  });
+  page.on('pageerror',e=>errors.push(e.message));
+  try{
+    await page.goto(PAGE);await page.locator('#au-e').fill('test@example.com');await page.locator('#au-e').press('Enter');
+    const calc=await page.evaluate(id=>{const s=GradeSpace.S.state,c=s.courses.find(x=>x.id===id),C=GradeSpace.Calc,sum=C.courseSummary(c,s);
+      return ['80','60'].map(t=>C.requiredScore(+t,sum,id+'-f',{},true).status);},id);
+    if(calc.some(x=>x!=='nomax'))errors.push('missing max solved as '+calc.join(','));
+    await page.evaluate(id=>{location.hash='course-'+id;},id);
+    const sim=page.locator('section[aria-labelledby="sim-h"]');await sim.waitFor();
+    const text=await sim.innerText();
+    if(/แน่นอน|secured/i.test(text))errors.push('simulator still claims a secured grade without max scores');
+    if(!text.includes(lang==='th'?'ใส่คะแนนเต็ม':'Add the max score'))errors.push('simulator does not ask for a max score');
+    if((await sim.getByTestId('sim-needs-max').count())!==3)errors.push('sliders shown for items without a max score');
+    await page.evaluate(()=>location.hash='preferences');
+    const box=page.getByTestId('your-data');await box.waitFor();
+    const [dl]=await Promise.all([page.waitForEvent('download'),box.getByTestId('export-json').click()]);
+    if(!/^gradespace-backup-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()))errors.push('unexpected backup filename '+dl.suggestedFilename());
+    const backup=structuredClone(fixture);backup.courses[0].name='Restored Finance';
+    await box.getByTestId('import-json').locator('input[type=file]').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    const dialog=page.getByRole('dialog');await dialog.waitFor();
+    await dialog.locator('.modal-foot .btn.danger').click();
+    await page.waitForFunction(()=>GradeSpace.S.state.courses.some(c=>c.name==='Restored Finance'));
+    await box.getByTestId('import-json').locator('input[type=file]').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('not json')});
+    if(await dialog.isVisible())errors.push('invalid backup opened a confirmation');
+    if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))errors.push('settings overflow with backup section');
+  }catch(e){errors.push(String(e));}
+  await ctx.close();console.log('Missing max + backup '+lang+' '+width+': '+(errors.join(' | ')||'none'));return errors.length;
+}
+
 const browser = await chromium.launch();
 let bad = 0;
 for(const [lang,width] of [['th',390],['en',1280]])bad+=await runReportedGpa(browser,lang,width);
+for(const [lang,width] of [['th',390],['en',1280]])bad+=await runMissingMaxAndBackup(browser,lang,width);
 if(process.argv.includes('--reported-gpa-only')){await browser.close();process.exit(bad?1:0);}
 for (const lang of ['th', 'en']) for (const w of [390, 1280, 1800]) bad += await run(browser, lang, w);
 for (const lang of ['th', 'en']) for (const w of [390, 1280]) bad += await runTU(browser, lang, w);
