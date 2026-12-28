@@ -990,8 +990,10 @@ async function runMissingMaxAndBackup(browser,lang,width) {
     const dialog=page.getByRole('dialog');await dialog.waitFor();
     await dialog.locator('.modal-foot .btn.danger').click();
     await page.waitForFunction(()=>GradeSpace.S.state.courses.some(c=>c.name==='Restored Finance'));
+    await dialog.waitFor({state:'hidden'});
     await box.getByTestId('import-json').locator('input[type=file]').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('not json')});
-    if(await dialog.isVisible())errors.push('invalid backup opened a confirmation');
+    await page.getByText(lang==='th'?'ไฟล์นี้ไม่ใช่ข้อมูลสำรองของ GradeSpace':'That file isn’t a GradeSpace backup.').first().waitFor();
+    if(await page.getByRole('dialog').count())errors.push('invalid backup opened a confirmation');
     if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))errors.push('settings overflow with backup section');
   }catch(e){errors.push(String(e));}
   await ctx.close();console.log('Missing max + backup '+lang+' '+width+': '+(errors.join(' | ')||'none'));return errors.length;
