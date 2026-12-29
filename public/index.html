@@ -1772,6 +1772,9 @@ var Calc = (function () {
     var others = simulatedOthers(sumry, sim, itemId);
     var needW = targetPct - sumry.earned - others;
     if (r.w <= EPS) return { status: 'noweight', needW: needW };
+    // Pending work without a max score can't be scored or simulated; never report a result from it.
+    var missing = sumry.pendingRows.filter(function (x) { return x.w > EPS && !(isNum(x.max) && x.max > 0); });
+    if (missing.length) return { status: 'nomax', needW: needW, w: r.w, missing: missing.map(function (x) { return x.id; }) };
     var exact = needW / r.w * r.max;
     var pctNeeded = needW / r.w * 100;
     var bestTotal = sumry.earned + others + (r.extra ? Infinity : r.w);
@@ -3530,6 +3533,9 @@ en: {
   'v.detail': 'That’s {pct}% on this assessment, or {w} of its {tw} weighted points.',
   'v.others': 'This assumes your other remaining work at the values below.',
   'v.secured': 'You’ve already secured {g}. Even 0 on your {name} keeps you there.', 'v.securedSub': 'You have {p} points from graded work.',
+  'v.noMax': 'Add the max score for {name} first.', 'v.noMaxSub': 'Without max scores, the score you still need can’t be worked out. Tap the pencil on each item in Assessments.',
+  'sim.needsMax': 'Add a max score to try scores here.',
+  'data.sub': 'Download a backup to keep your data safe, or move it to another browser or phone. Without an email, your data lives only in this browser.', 'data.importHint': 'Restore replaces the data in this browser. You can undo right after.',
   'v.impossible': '{g} isn’t reachable through your {name}.',
   'v.impossibleWhy': 'Even full marks gives {p}%, short of the {t}% you need (you’d need {x} out of {m}).', 'v.bestIs': 'The highest grade still possible is {g}.',
   'v.noWeight': 'This assessment has no weight, so it can’t change your grade.',
@@ -4200,6 +4206,9 @@ th: {
   'v.detail': 'เท่ากับ {pct}% ของงานนี้ หรือ {w} จาก {tw} คะแนนถ่วงน้ำหนัก',
   'v.others': 'คิดโดยใช้คะแนนงานอื่นที่เหลือตามค่าด้านล่าง',
   'v.secured': 'คุณได้ {g} แน่นอนแล้ว ต่อให้{name}ได้ 0 ก็ยังได้เกรดนี้', 'v.securedSub': 'ตอนนี้มีคะแนนจากงานที่ตรวจแล้ว {p} คะแนน',
+  'v.noMax': 'ใส่คะแนนเต็มของ{name}ก่อน', 'v.noMaxSub': 'ถ้ายังไม่มีคะแนนเต็ม จะคำนวณคะแนนที่ต้องได้ไม่ได้ กดรูปดินสอของแต่ละงานในส่วนงานและการสอบ',
+  'sim.needsMax': 'ใส่คะแนนเต็มก่อน จึงจะลองใส่คะแนนตรงนี้ได้',
+  'data.sub': 'ดาวน์โหลดไฟล์สำรองเก็บไว้ หรือใช้ย้ายข้อมูลไปเบราว์เซอร์หรือมือถือเครื่องอื่น ถ้ายังไม่ได้ใส่อีเมล ข้อมูลจะอยู่ในเบราว์เซอร์นี้เท่านั้น', 'data.importHint': 'การกู้คืนจะแทนที่ข้อมูลในเบราว์เซอร์นี้ กดเลิกทำได้ทันทีหลังกู้คืน',
   'v.impossible': 'ไม่สามารถได้ {g} จาก{name}แล้ว',
   'v.impossibleWhy': 'ต่อให้ได้เต็มก็ได้แค่ {p}% ยังไม่ถึง {t}% ที่ต้องการ (ต้องได้ {x} จาก {m})', 'v.bestIs': 'เกรดสูงสุดที่ยังเป็นไปได้คือ {g}',
   'v.noWeight': 'งานนี้ไม่มีน้ำหนักคะแนน จึงไม่มีผลต่อเกรด',
@@ -7899,6 +7908,7 @@ function AssessmentList(p) {
 function defaultSim(sum, whole) {
   var m = {};
   sum.pendingRows.forEach(function (r) {
+    if (!(r.max > 0)) { m[r.id] = 0; return; }
     var v = isNum(r.a.predicted) ? r.a.predicted : (r.assumedPct != null ? r.assumedPct / 100 * r.max : r.max * 0.7);
     v = Math.min(r.extra ? v : r.max, Math.max(0, v));
     m[r.id] = whole ? Math.round(v) : Math.round(v * 100) / 100;
@@ -7919,7 +7929,9 @@ function GradeSimulator(p) {
   useEffect(function () { setSim(defaultSim(sum, whole)); }, [sig, c.id]);
   useEffect(function () { setTKey(initT); }, [c.id, c.target, criterion]);
   useEffect(function () { setCustom(c.targetPct == null ? (criterion ? 80 : 60) : c.targetPct); }, [c.id, c.targetPct]);
-  var heaviest = sum.pendingRows.slice().sort(function (a, b) { return b.w - a.w; })[0];
+  var byWeight = sum.pendingRows.slice().sort(function (a, b) { return b.w - a.w; });
+  var heaviest = byWeight.filter(function (r) { return r.max > 0; })[0] || byWeight[0];
+  var noMaxRows = sum.pendingRows.filter(function (r) { return r.w > 0.00001 && !(r.max > 0); });
   var ws = useState(heaviest ? heaviest.id : null), solveId = ws[0], setSolveId = ws[1];
   var solve = sum.pendingRows.find(function (r) { return r.id === solveId; }) || heaviest;
 
@@ -7950,6 +7962,9 @@ function GradeSimulator(p) {
       <div className="verdict-sub">${whole && Math.abs(req.min - req.exact) > 1e-9 ? t('v.exactWhole', { x: fmt(req.exact) }) + ' ' : ''}${t('v.detail', { pct: fmt(req.pctNeeded), w: fmt(req.needW), tw: fmtT(req.w) })}${others ? ' ' + t('v.others') : ''}</div>`;
   } else if (req.status === 'secured') {
     verdict = html`<div className="verdict-main">${t('v.secured', { g: targetName, name: nmv(aName(solve.a)) })}</div><div className="verdict-sub">${others ? t('v.others') : t('v.securedSub', { p: fmt(sum.earned) })}</div>`;
+  } else if (req.status === 'nomax') {
+    vcls = 'possible';
+    verdict = html`<div className="verdict-main">${t('v.noMax', { name: noMaxRows.map(function (r) { return nmv(aName(r.a)); }).join(', ') })}</div><div className="verdict-sub">${t('v.noMaxSub')}</div>`;
   } else if (req.status === 'impossible') {
     var best = criterion ? C.letterFor(req.bestTotal, grades) : null;
     verdict = html`<div className="verdict-main">${t('v.impossible', { g: targetName, name: nmv(aName(solve.a)) })}</div>
@@ -7997,8 +8012,8 @@ function GradeSimulator(p) {
         var set = function (val) { var n = toNum(val); if (n === null) return; var o = {}; Object.keys(sim).forEach(function (k) { o[k] = sim[k]; }); o[r.id] = Math.max(0, Math.min(mx, n)); setSim(o); };
         return html`<div key=${r.id} className="slider-row">
           <div><div style=${{ fontWeight: 600, lineHeight: 1.35 }}>${aName(r.a)}</div><div className="tiny muted">${t('sliderMeta', { w: fmtT(r.w), m: fmtT(r.max) })}${r.virtual ? ' ' + t('virtualNote') : ''}</div></div>
-          <input type="range" min="0" max=${mx} step=${whole ? 1 : 0.1} value=${v} aria-label=${t('simScoreFor', { name: aName(r.a) })} onInput=${function (e) { set(e.target.value); }} onChange=${function (e) { set(e.target.value); }} />
-          <div className="score-in"><input className="input" inputMode="decimal" value=${v} aria-label=${t('simScoreFor', { name: aName(r.a) })} onChange=${function (e) { set(e.target.value); }} /><span>/ ${fmtT(r.max)}</span></div>
+          ${!(r.max > 0) ? html`<div className="small muted" data-testid="sim-needs-max">${t('sim.needsMax')}</div>` : html`<input type="range" min="0" max=${mx} step=${whole ? 1 : 0.1} value=${v} aria-label=${t('simScoreFor', { name: aName(r.a) })} onInput=${function (e) { set(e.target.value); }} onChange=${function (e) { set(e.target.value); }} />`}
+          ${r.max > 0 && html`<div className="score-in"><input className="input" inputMode="decimal" value=${v} aria-label=${t('simScoreFor', { name: aName(r.a) })} onChange=${function (e) { set(e.target.value); }} /><span>/ ${fmtT(r.max)}</span></div>`}
         </div>`;
       })}</div>
     </div>
@@ -8533,6 +8548,17 @@ function Preferences(p) {
           <${Field} label=${t('theme')}><${Seg} label=${t('theme')} value=${st.theme} onChange=${function (v) { update(function (d) { d.settings.theme = v; }); }}
             options=${[{ v: 'light', l: t('theme.light') }, { v: 'dark', l: t('theme.dark') }, { v: 'system', l: t('theme.system') }]} /><//>
         </div>
+      </section>
+      <section className="card pad stack" data-testid="your-data"><div><h2 style=${{ fontSize: 18 }}>${t('data')}</h2><div className="small muted">${t('data.sub')}</div></div>
+        <div className="row wrap">
+          <button className="btn primary" type="button" data-testid="export-json" onClick=${function () { exportJSON(S.state); }}><${Icon} n="download" s=${16} />${t('exportJSON')}</button>
+          <button className="btn" type="button" data-testid="export-csv" onClick=${function () { exportCSV(S.state); }}>${t('exportCSV')}</button>
+          <label className="btn" data-testid="import-json"><input type="file" accept="application/json,.json" style=${{ display: 'none' }} onChange=${function (e) {
+            var f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+            var rd = new FileReader(); rd.onload = function () { importData(String(rd.result || '')); }; rd.onerror = function () { toast(t('importBad')); }; rd.readAsText(f);
+          }} />${t('importJSON')}</label>
+        </div>
+        <div className="tiny muted">${t('data.importHint')}</div>
       </section>
       <section className="card pad stack"><h2 style=${{ fontSize: 18 }}>${t('profile')}</h2>
         <div className="grid3">

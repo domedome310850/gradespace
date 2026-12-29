@@ -1,3 +1,10 @@
+## 2026-12-29 — Claude: simulator never “secured” without max scores; backup in Settings
+
+- `public/index.html`: `Calc.requiredScore` returns a new `nomax` status when any pending item with weight has no max score (e.g. the 30/40/20/10 template). Before, a null max made the needed score 0, so the simulator said every grade was secured even when the same panel predicted F. The simulator now asks for the missing max scores, prefers an item that has a max as the default “solve for”, and shows a hint instead of a slider for items without one. Thai and English.
+- `public/index.html`: new “Your data” section in Settings with Export backup (JSON), Export grades (CSV) and Import backup, wiring the existing `exportJSON`, `exportCSV` and `importData` (confirm + undo) that had no UI. Explains that guest data lives only in this browser.
+- `tests/smoke.mjs`: `runMissingMaxAndBackup` (th 390, en 1280): no secured claim, max-score prompt, slider hints, backup download name, import replaces with confirmation, invalid file rejected, no overflow. `public/sw.js`: cache v28.
+- Checked locally: inline scripts parse, `academic.mjs`, `planning.mjs`, `tu-catalog.mjs` pass, and a node check of `Calc.requiredScore`. Browser smoke could not run here (no Chromium); CI pending. No data, schema or sign-in changes.
+
 ## 2026-12-21 — ChatGPT: reported semester GPA and reverse grade analysis
 
 - `public/index.html`: optional reported semester GPA in the semester editor, with bilingual dashboard/GPA/year views and term trend. GPA and course-grade evidence stay separate; GPAX and earned credits still come from recorded grades. Migrate the exact temporary reported-GPA semester-label convention on load. No schema change or real student course-grade changes.
