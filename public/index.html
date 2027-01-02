@@ -1448,8 +1448,8 @@ body.is-sorting, body.is-sorting * { cursor: grabbing !important; -webkit-user-s
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script>
-// Existing email-keyed Supabase grade storage. The key is publishable, not secret.
-// Email-only access is not an identity check: sharing an email grants access to the same grades.
+// Email-keyed Supabase grade storage. The key is publishable, not secret.
+// Students prove they own the email with a one-time code; the server reads the email from that session.
 window.GS_WEB = {
   url: 'https://jecdbhfnuudmngpqmrrq.supabase.co',
   key: 'sb_publishable_Gw4lt9qhs5bhhGoJu7Qw6g_tEm754y_',
@@ -1462,9 +1462,9 @@ window.GS_WEB = {
   sharedCatalogEndpoint: 'https://script.google.com/macros/s/AKfycbyFdgk7or8tAqbUvs4qhhegdM_LwKjdC5YNI1gSHC_1DE8vCI79CRebQ-j06QaVSdruBg/exec',
   feedbackEndpoint: 'https://script.google.com/macros/s/AKfycbyhKxfDif72tcMJxzdFo73Tvueb4UZJwAIOXvrbLTeBK0MxfUT66_8D9WANrBsaca7x/exec',
   qaEndpoint: '', // Deploy GradeSpace-Help-QA-Backend.gs separately, then add /exec URL here
-  // Secure sign-in with a one-time email code (Supabase Auth). Keep false until
-  // supabase/migrations/20261126_verified_email_signin.sql is applied and the email template sends {{ .Token }}.
-  otp: false
+  // Secure sign-in with a one-time email code (Supabase Auth). Needs custom SMTP, {{ .Token }} in the email templates and
+  // supabase/migrations/20261126_verified_email_signin.sql. Do not deploy this file before docs/secure-signin.md steps 1-3.
+  otp: true
 };
 </script>
 <script>
@@ -3153,7 +3153,9 @@ en: {
   'chat.open': 'Open', 'chat.localNote': 'Answers come from your own data on this device; nothing is sent to an AI service.',
   'otp.intro': 'Enter your email and we’ll send a one-time code. No password needed.', 'otp.send': 'Send code', 'otp.sent': 'We sent a code to {e}. Enter it below (check spam too).',
   'otp.code': 'Code from your email', 'otp.verify': 'Sign in', 'otp.resend': 'Send a new code', 'otp.wait': 'New code in {n}s', 'otp.change': 'Use another email',
-  'otp.err.send': 'Couldn’t send the code. Check the email and try again in a minute.', 'otp.err.code': 'That code didn’t work. Check it or send a new one.',
+  'otp.err.send': 'Couldn’t send the code. Check the email and try again in a minute.', 'otp.err.code': 'That code is wrong or has expired. Check it or send a new one.',
+  'otp.err.rate': 'Too many codes requested. Wait a few minutes, then try again.', 'otp.typo': 'Did you mean {e}?', 'otp.typoUse': 'Use this email', 'otp.typoKeep': 'To keep {e}, press Send code again.',
+  'otp.expired': 'Your sign-in has expired. Sign in again; your latest data is still on this device.',
   'space.q': 'Switch to {u}?', 'space.body': 'Each university has its own space. Your {n} courses at {a} are kept aside, not deleted.',
   'space.back': 'Your {n} courses there come back.', 'space.new': 'You start with an empty space there.', 'space.go': 'Switch',
   'space.switched': 'Now using {u}', 'space.note': 'Each university keeps its own courses and scores. Switching never deletes anything.',
@@ -3380,7 +3382,7 @@ en: {
   'scan.credits': 'credits not shown, set to 3', 'scan.apply': 'Add {n} course(s)', 'scan.applied': 'Added {a} course(s), updated {u}',
   'scan.again': 'Scan other images', 'scan.notes': 'Notes from AI', 'scan.check': 'AI can misread numbers. Check the scores after adding them.',
   'scan.err.no_key': 'AI scanning isn’t set up on this site yet. The site owner needs to add an AI key in Supabase.',
-  'scan.err.rate': 'The AI is busy right now. Wait a minute and try again.', 'scan.err.failed': 'AI couldn’t read these images. Try again, or use sharper screenshots.',
+  'scan.err.rate': 'The AI is busy right now. Wait a minute and try again.', 'scan.err.quota': 'You’ve used today’s scans. Try again tomorrow, or use Ask your AI.', 'scan.err.signin': 'Sign in with your email code to scan screenshots.', 'scan.err.failed': 'AI couldn’t read these images. Try again, or use sharper screenshots.',
   'scan.err.network': 'Couldn’t connect. Check your internet and try again.', 'scan.err.image': 'Use PNG or JPG images.',
   'scan.err.full': '{n} image(s) not added: the AI can take up to 24 parts per scan. Scan these first, then the rest.',
   'scan.err.big': 'Too many or too large images for one scan. Remove a few and try again.',
@@ -3826,7 +3828,9 @@ th: {
   'chat.open': 'เปิด', 'chat.localNote': 'คำตอบมาจากข้อมูลของคุณในเครื่องนี้ ไม่ได้ส่งไปให้บริการ AI ภายนอก',
   'otp.intro': 'กรอกอีเมล แล้วเราจะส่งรหัสใช้ครั้งเดียวไปให้ ไม่ต้องตั้งรหัสผ่าน', 'otp.send': 'ส่งรหัส', 'otp.sent': 'ส่งรหัสไปที่ {e} แล้ว กรอกรหัสด้านล่าง (ดูในอีเมลขยะด้วย)',
   'otp.code': 'รหัสจากอีเมล', 'otp.verify': 'เข้าสู่ระบบ', 'otp.resend': 'ส่งรหัสใหม่', 'otp.wait': 'ส่งใหม่ได้ใน {n} วินาที', 'otp.change': 'ใช้อีเมลอื่น',
-  'otp.err.send': 'ส่งรหัสไม่สำเร็จ ตรวจอีเมลแล้วลองใหม่ในอีกสักครู่', 'otp.err.code': 'รหัสไม่ถูกต้อง ตรวจอีกครั้งหรือขอรหัสใหม่',
+  'otp.err.send': 'ส่งรหัสไม่สำเร็จ ตรวจอีเมลแล้วลองใหม่ในอีกสักครู่', 'otp.err.code': 'รหัสไม่ถูกต้องหรือหมดอายุ ตรวจอีกครั้งหรือขอรหัสใหม่',
+  'otp.err.rate': 'ขอรหัสบ่อยเกินไป รอสักครู่แล้วลองใหม่', 'otp.typo': 'หมายถึง {e} ใช่ไหม', 'otp.typoUse': 'ใช้อีเมลนี้', 'otp.typoKeep': 'ถ้าจะใช้ {e} กดส่งรหัสอีกครั้ง',
+  'otp.expired': 'หมดเวลาเข้าสู่ระบบ เข้าใหม่อีกครั้ง ข้อมูลล่าสุดยังอยู่ในเครื่องนี้',
   'space.q': 'สลับไป{u}?', 'space.body': 'แต่ละมหาวิทยาลัยมีพื้นที่ของตัวเอง วิชาของ{a} {n} วิชาจะถูกเก็บแยกไว้ ไม่ได้ลบ',
   'space.back': 'วิชาที่เคยบันทึกไว้ที่นั่น {n} วิชาจะกลับมา', 'space.new': 'ที่นั่นจะเริ่มจากพื้นที่ว่าง', 'space.go': 'สลับ',
   'space.switched': 'ตอนนี้ใช้พื้นที่ของ{u}', 'space.note': 'แต่ละมหาวิทยาลัยเก็บวิชาและคะแนนแยกกัน สลับไปมาได้ ไม่มีอะไรถูกลบ',
@@ -4053,7 +4057,7 @@ th: {
   'scan.credits': 'ไม่พบหน่วยกิต ตั้งไว้ 3', 'scan.apply': 'เพิ่ม {n} วิชา', 'scan.applied': 'เพิ่ม {a} วิชา อัปเดต {u} วิชา',
   'scan.again': 'สแกนภาพอื่น', 'scan.notes': 'หมายเหตุจาก AI', 'scan.check': 'AI อาจอ่านตัวเลขผิดได้ ตรวจคะแนนอีกครั้งหลังเพิ่ม',
   'scan.err.no_key': 'เว็บนี้ยังไม่ได้ตั้งค่า AI ผู้ดูแลเว็บต้องใส่ AI key ใน Supabase ก่อน',
-  'scan.err.rate': 'AI ถูกใช้งานเยอะอยู่ รอสักครู่แล้วลองใหม่', 'scan.err.failed': 'AI อ่านภาพไม่สำเร็จ ลองใหม่ หรือใช้ภาพที่ชัดขึ้น',
+  'scan.err.rate': 'AI ถูกใช้งานเยอะอยู่ รอสักครู่แล้วลองใหม่', 'scan.err.quota': 'วันนี้สแกนครบโควตาแล้ว ลองใหม่พรุ่งนี้ หรือใช้ถาม AI ของคุณ', 'scan.err.signin': 'เข้าสู่ระบบด้วยรหัสทางอีเมลก่อนสแกนภาพ', 'scan.err.failed': 'AI อ่านภาพไม่สำเร็จ ลองใหม่ หรือใช้ภาพที่ชัดขึ้น',
   'scan.err.network': 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'scan.err.image': 'ใช้ไฟล์ภาพ PNG หรือ JPG',
   'scan.err.full': 'ไม่ได้เพิ่ม {n} ภาพ เพราะสแกนครั้งหนึ่งส่งได้ไม่เกิน 24 ส่วน สแกนชุดนี้ก่อนแล้วค่อยสแกนที่เหลือ',
   'scan.err.big': 'ภาพเยอะหรือใหญ่เกินสำหรับการสแกนครั้งเดียว ลบออกบางภาพแล้วลองใหม่',
@@ -9255,16 +9259,22 @@ function ScanModal(p) {
   var target = semId === '__new' ? null : semId;
   var run = function () {
     setErr(null); setStep('scanning');
-    fetch(window.GS_WEB.url + '/functions/v1/gs-scan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: window.GS_WEB.key, Authorization: 'Bearer ' + window.GS_WEB.key },
-      body: JSON.stringify({ lang: LANG, images: Scan.payload(files), hints: Scan.hints(state, target) })
+    // A verified student's session lets gs-scan apply their own daily allowance instead of the shared one.
+    Promise.resolve(S.web && S.web.otp && S.web.client ? S.web.client.auth.getSession() : null).then(function (r) {
+      return r && r.data && r.data.session && r.data.session.access_token;
+    }, function () { return null; }).then(function (token) {
+      return fetch(window.GS_WEB.url + '/functions/v1/gs-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: window.GS_WEB.key, Authorization: 'Bearer ' + (token || window.GS_WEB.key) },
+        body: JSON.stringify({ lang: LANG, images: Scan.payload(files), hints: Scan.hints(state, target) })
+      });
     }).then(function (r) { return r.json().catch(function () { return { error: r.status === 413 ? 'too_large' : r.status >= 500 ? 'timeout' : 'scan_failed' }; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (!x.ok || x.j.error) {
           var code = x.j && x.j.error;
           if (code === 'no_key') setReady(false);
           setErr(code === 'no_key' ? t('scan.err.no_key') : code === 'bad_key' ? t('scan.err.bad_key') : code === 'rate_limited' ? t('scan.err.rate')
+            : code === 'quota' ? t('scan.err.quota') : code === 'sign_in_required' ? t('scan.err.signin')
             : code === 'too_large' || code === 'too_many_images' || code === 'bad_image' ? t('scan.err.big')
             : code === 'timeout' ? t('scan.err.timeout') : t('scan.err.failed'));
           setStep('pick'); return;
@@ -10445,7 +10455,7 @@ function scheduleScoreSheetSync() {
       syncScoreSheetSnapshot(email, S.state);
   }, 1800);
 }
-// The email is the whole sign-in: the same email on any device opens the same grades.
+// Registration log only; access to grades is decided by the verified session, never by this call.
 function logRegistration(email) {
   var endpoint = window.GS_WEB && window.GS_WEB.registrationEndpoint;
   if (!endpoint || !/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec(?:\?.*)?$/.test(endpoint)) return;
@@ -10557,6 +10567,34 @@ function signOut() {
   });
 }
 function goAuth() { S.authScreen = true; emit(); }
+// The session ended on the server or in another tab. Keep the local copy: it may hold changes not yet saved online,
+// and startUser compares it with the account after the next sign-in.
+function sessionEnded() {
+  if (!S.web || !S.web.user || !S.web.user.verified) return;
+  stopSync();
+  S.web.user = null; S.localKey = undefined;
+  S.state = freshState(); S.sync = 'device'; S.ready = true; S.modal = null; S.authScreen = true;
+  emit(); toast(t('otp.expired'));
+}
+// A code sent to a mistyped address never arrives, so point out near misses of the domains students use.
+var EMAIL_DOMAINS = ['gmail.com', 'student.chula.ac.th', 'chula.ac.th', 'dome.tu.ac.th', 'hotmail.com', 'outlook.com', 'icloud.com', 'yahoo.com'];
+var EMAIL_DOMAINS_OK = ['mail.com', 'email.com', 'ymail.com', 'gmx.com', 'yahoo.co.th', 'hotmail.co.th', 'outlook.co.th'];
+function editDistance(a, b) {
+  var prev = [], i, j; for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    var row = [i];
+    for (j = 1; j <= b.length; j++) row[j] = Math.min(row[j - 1] + 1, prev[j] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}
+function emailTypo(em) {
+  var at = em.lastIndexOf('@'), d = em.slice(at + 1);
+  if (EMAIL_DOMAINS.indexOf(d) >= 0 || EMAIL_DOMAINS_OK.indexOf(d) >= 0) return '';
+  var best = '', bd = 3;
+  EMAIL_DOMAINS.forEach(function (k) { var n = editDistance(d, k); if (n < bd) { bd = n; best = k; } });
+  return best ? em.slice(0, at + 1) + best : '';
+}
 function AuthScreen() {
   var existing = S.web && S.web.user;
   var es = useState(existing ? existing.email : ''), email = es[0], setEmail = es[1];
@@ -10571,15 +10609,18 @@ function AuthScreen() {
   var stS=useState('email'), step=stS[0], setStep=stS[1];
   var cdS=useState(''), code=cdS[0], setCode=cdS[1];
   var wtS=useState(0), wait=wtS[0], setWait=wtS[1];
+  var tpS=useState(null), typo=tpS[0], setTypo=tpS[1]; // {from, to} once a suggestion was shown for that address
   useEffect(function(){ if(!wait)return; var x=setTimeout(function(){setWait(wait-1);},1000); return function(){clearTimeout(x);}; },[wait]);
   useEffect(function(){ if(!existing){ try{ var sv=localStorage.getItem(EMAIL_KEY); if(sv&&!email)setEmail(sv); }catch(e){/* ignore */} } },[]);
-  var sendCode = async function () {
-    var em = email.trim().toLowerCase();
+  var sendCode = async function (fixed) {
+    var em = (typeof fixed === 'string' ? fixed : email).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { setErr(t('auth.err.email')); return; }
     if(sid.replace(/\s/g,'')&&!/^\d{10}$/.test(sid.replace(/\s/g,''))){setErr(t('examroom.badId'));return;}
-    setErr(null); setSaving(true);
+    var better = emailTypo(em);
+    if (better && !(typo && typo.from === em)) { setErr(null); setTypo({ from: em, to: better }); return; }
+    setErr(null); setTypo(null); setSaving(true);
     try { var r = await S.web.client.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true } }); if (r && r.error) throw r.error; setStep('code'); setCode(''); setWait(60); }
-    catch (e) { setErr(t('otp.err.send')); }
+    catch (e) { setErr(t(e && (e.status === 429 || /rate_limit/.test(e.code || '')) ? 'otp.err.rate' : 'otp.err.send')); }
     finally { setSaving(false); }
   };
   var verifyCode = async function () {
@@ -10636,9 +10677,12 @@ function AuthScreen() {
         <div className="field"><label>${t('uni.label')}</label>${existing?html`<div>${t(uni==='tu'?'uni.tuFull':'uni.cuFull')}</div>`:html`<${UniPicker} value=${uni} onChange=${pickUni} />`}</div>
         ${uni==='cu' ? html`<${Field} label=${t('examroom.loginId')} id="au-student" hint=${t('examroom.loginHint')}><input id="au-student" className="input" type="text" inputMode="numeric" autoComplete="off" maxLength=${12} value=${sid} disabled=${saving} onChange=${e=>{setSid(e.target.value);setErr(null);}} /><//>` : html`<${Field} label=${t('student.tu')} id="au-tu-student" hint=${t('student.tuHint')}><input id="au-tu-student" className="input" type="text" inputMode="numeric" autoComplete="off" maxLength=${10} value=${sid} disabled=${saving} onChange=${e=>{setSid(e.target.value);setErr(null);}} /><//>`}<//>`}
         ${err && html`<${Banner} kind="bad">${err}<//>`}
+        ${otp && step === 'email' && typo && typo.from === email.trim().toLowerCase() && html`<div className="stack" data-testid="email-typo" role="status" style=${{ gap: 6 }}><b style=${{ overflowWrap: 'anywhere' }}>${t('otp.typo', { e: typo.to })}</b>
+          <div><button className="btn sm" type="button" disabled=${saving} onClick=${function () { setEmail(typo.to); sendCode(typo.to); }}>${t('otp.typoUse')}</button></div>
+          <span className="tiny muted" style=${{ overflowWrap: 'anywhere' }}>${t('otp.typoKeep', { e: typo.from })}</span></div>`}
         <button className="btn primary" style=${{ padding: '11px 14px' }} disabled=${saving} onClick=${enter}>${t(saving ? 'examroom.saving' : otp ? (step === 'code' ? 'otp.verify' : 'otp.send') : 'auth.enter')}</button>
         ${otp && step === 'code' && html`<div className="row between wrap"><button className="btn ghost sm" type="button" onClick=${function () { setStep('email'); setErr(null); }}>${t('otp.change')}</button>
-          <button className="btn ghost sm" type="button" disabled=${wait > 0 || saving} onClick=${sendCode}>${wait > 0 ? t('otp.wait', { n: wait }) : t('otp.resend')}</button></div>`}
+          <button className="btn ghost sm" type="button" disabled=${wait > 0 || saving} onClick=${function () { sendCode(); }}>${wait > 0 ? t('otp.wait', { n: wait }) : t('otp.resend')}</button></div>`}
         <p className="auth-privacy" style=${{ margin: '0' }}>${LANG === 'th'
           ? 'เมื่อเข้าใช้ด้วยอีเมล ข้อมูลวิชาและคะแนนที่บันทึกจะถูกส่งให้ผู้ดูแล GradeSpace'
           : 'When using an email, your course and assessment scores are shared with the GradeSpace administrator.'}</p>
@@ -10675,6 +10719,7 @@ function webBoot() {
   S.state = freshState();
   ReactDOM.createRoot(document.getElementById('root')).render(h(Root));
   if (otp) {
+    if (S.web.client.auth.onAuthStateChange) S.web.client.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') setTimeout(sessionEnded, 0); });
     // Only a verified session opens an account; a remembered email just pre-fills the sign-in form.
     Promise.resolve(S.web.client.auth.getSession()).then(function (r) {
       var u = r && r.data && r.data.session && r.data.session.user;
@@ -10734,7 +10779,7 @@ function boot() {
     emit();
   });
 }
-window.GradeSpace = { S: S, update: update, Calc: C, Store: Store, switchSpace: switchSpace, courseDisplayTitle: courseDisplayTitle, standardCourseName: standardCourseName, catalogSearch: function (q) { return CATALOG.search(q, 8); }, whatIf: function () { return whatIfCourses(S.state).map(function (r) { return { code: r.c.code, cr: r.cr, max: r.asc[r.maxIdx].label, asc: r.asc.map(function (g) { return g.label + ':' + g.points; }).join(' ') }; }); } };
+window.GradeSpace = { S: S, update: update, openModal: openModal, t: t, Calc: C, Store: Store, switchSpace: switchSpace, courseDisplayTitle: courseDisplayTitle, standardCourseName: standardCourseName, catalogSearch: function (q) { return CATALOG.search(q, 8); }, whatIf: function () { return whatIfCourses(S.state).map(function (r) { return { code: r.c.code, cr: r.cr, max: r.asc[r.maxIdx].label, asc: r.asc.map(function (g) { return g.label + ':' + g.points; }).join(' ') }; }); } };
 boot();
 })();
 

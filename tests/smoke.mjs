@@ -18,8 +18,9 @@ const LIBS = {
 // Stand-in for supabase-js: gs_load returns the fixture, every other call succeeds with nothing.
 const FAKE_SUPABASE = `window.supabase={createClient:()=>({auth:{
   getSession:async()=>({data:{session:JSON.parse(sessionStorage.getItem('fakeSess')||'null')}}),
-  signInWithOtp:async({email})=>{window.__otpTo=email;return {error:null};},
-  verifyOtp:async({email,token})=>{if(token!=='123456')return {data:{},error:{message:'bad code'}};const sess={user:{id:'u-1',email}};sessionStorage.setItem('fakeSess',JSON.stringify(sess));return {data:{user:sess.user,session:sess},error:null};},
+  onAuthStateChange:(f)=>{window.__authCb=f;return {data:{subscription:{unsubscribe(){}}}};},
+  signInWithOtp:async({email})=>{window.__otpTo=email;(window.__otpAll=window.__otpAll||[]).push(email);return window.__otpErr?{error:window.__otpErr}:{error:null};},
+  verifyOtp:async({email,token})=>{if(token!=='123456')return {data:{},error:{message:'bad code'}};const sess={user:{id:'u-1',email},access_token:'h.p.s'};sessionStorage.setItem('fakeSess',JSON.stringify(sess));return {data:{user:sess.user,session:sess},error:null};},
   signOut:async()=>{sessionStorage.removeItem('fakeSess');return {error:null};}},functions:{},rpc:async(fn,args)=>{(window.__rpcs=window.__rpcs||[]).push(fn);
   if(fn==='gs_load'||fn==='gs_me_load')return {data:window.__D?[{data:window.__D,client_updated_at:Date.now()}]:[],error:null};
   if(fn==='gs_exam_device'){
@@ -744,6 +745,24 @@ async function runOTP(browser, width) {
   await page.locator('#au-e').waitFor();
   if(await page.locator('.dashboard-exam-panel').count()) errors.push('remembered email opened the account without a code');
   if(await page.locator('#au-e').inputValue()!=='otp@example.com') errors.push('remembered email not pre-filled');
+  // A near miss of a common domain is questioned before any code is sent; the student can accept or insist.
+  await page.locator('#au-e').fill('otp@gmail.con'); await page.locator('#au-e').press('Enter');
+  const typo=page.getByTestId('email-typo'); await typo.waitFor();
+  if(!(await typo.innerText()).includes('otp@gmail.com')) errors.push('typo suggestion missing');
+  if(await page.evaluate(()=>window.__otpTo)) errors.push('code sent before the typo was resolved');
+  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) errors.push('typo hint overflows');
+  await typo.locator('button').click(); await page.locator('#au-code').waitFor();
+  if(await page.evaluate(()=>window.__otpTo)!=='otp@gmail.com') errors.push('corrected email not used');
+  await page.getByText(/ใช้อีเมลอื่น|Use another email/).click();
+  await page.locator('#au-e').fill('otp@gmail.con'); await page.locator('#au-e').press('Enter'); await typo.waitFor();
+  await page.locator('#au-e').press('Enter'); await page.locator('#au-code').waitFor();
+  if(await page.evaluate(()=>window.__otpTo)!=='otp@gmail.con') errors.push('student could not keep their own address');
+  await page.getByText(/ใช้อีเมลอื่น|Use another email/).click();
+  // Too many requests gets its own message.
+  await page.evaluate(()=>{window.__otpErr={status:429,code:'over_email_send_rate_limit'};});
+  await page.locator('#au-e').fill('otp@example.com'); await page.locator('#au-e').press('Enter');
+  await page.getByText(/ขอรหัสบ่อยเกินไป|Too many codes/).waitFor();
+  await page.evaluate(()=>{window.__otpErr=null;});
   await page.locator('#au-e').press('Enter');
   await page.locator('#au-code').waitFor();
   if(await page.evaluate(()=>window.__otpTo)!=='otp@example.com') errors.push('code not requested for the email');
@@ -766,9 +785,33 @@ async function runOTP(browser, width) {
   await page.waitForTimeout(300);
   if(await page.locator('.seg button',{hasText:/^(จุฬาฯ|Chulalongkorn|ธรรมศาสตร์|Thammasat)$/}).count())errors.push('normal verified CU has campus picker');
   await page.evaluate(()=>location.hash='dashboard');
+  // Scanning sends the student's session (not the public key) and explains a used-up daily quota.
+  await page.unroute('**/gs-scan**').catch(()=>{});
+  let scanAuth=null;
+  await page.route('**/functions/v1/gs-scan', route => {
+    if (route.request().method() !== 'POST') return route.fulfill({ body: '{"ready":true}', contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } });
+    scanAuth = route.request().headers()['authorization'];
+    return route.fulfill({ status: 429, body: '{"error":"quota"}', contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.evaluate(()=>GradeSpace.openModal('scan',{}));
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+  await page.locator('.modal input[type=file]').first().setInputFiles({ name: 's.png', mimeType: 'image/png', buffer: png });
+  const runBtn=page.locator('.modal .btn.primary').last();
+  await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.modal .btn.primary')].pop();return b&&!b.disabled;},null,{timeout:5000}).catch(()=>errors.push('scan button never enabled'));
+  await runBtn.click();
+  const quotaText=await page.evaluate(()=>GradeSpace.t('scan.err.quota'));
+  await page.getByText(quotaText).first().waitFor({timeout:5000}).catch(()=>errors.push('scan quota message not shown'));
+  if(scanAuth!=='Bearer h.p.s') errors.push('scan did not send the signed-in session: '+scanAuth);
+  await page.keyboard.press('Escape');
   // Session survives a reload; no sign-in screen.
   await page.reload();
   await page.locator('.dashboard-exam-panel').first().waitFor({timeout:10000}).catch(()=>errors.push('session not restored after reload'));
+  // A session that ends elsewhere closes the account but keeps this device's copy for the next sign-in.
+  await page.waitForFunction(()=>GradeSpace.S.cloud);
+  await page.evaluate(()=>{sessionStorage.removeItem('fakeSess');window.__authCb('SIGNED_OUT',null);});
+  await page.locator('#au-e').waitFor();
+  if(await page.evaluate(()=>GradeSpace.S.state.courses.length)) errors.push('grades still in memory after the session ended');
+  if(!(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.endsWith(':otp@example.com'))))) errors.push('local copy lost when the session ended');
   await ctx.close();
   console.log(`OTP ${width}px: errors ${errors.length ? errors.join(' | ') : 'none'}`);
   return errors.length;
@@ -1000,6 +1043,15 @@ async function runMissingMaxAndBackup(browser,lang,width) {
 }
 
 const browser = await chromium.launch();
+// The shipped site signs in with an emailed code. Runs that aren't about sign-in use the old email-only mode
+// (still in the code as the rollback path) so they can open an account in one step; sign-in runs set otp themselves.
+if (!/\n\s*otp: true\n/.test(readFileSync(resolve(here, '../public/index.html'), 'utf8'))) { console.error('GS_WEB.otp must ship as true'); process.exit(1); }
+const newContext = browser.newContext.bind(browser);
+browser.newContext = async (o) => {
+  const ctx = await newContext(o);
+  await ctx.addInitScript(() => { let g; Object.defineProperty(window, 'GS_WEB', { configurable: true, get() { return g; }, set(v) { g = Object.assign(v, { otp: false }); } }); });
+  return ctx;
+};
 let bad = 0;
 for(const [lang,width] of [['th',390],['en',1280]])bad+=await runReportedGpa(browser,lang,width);
 for(const [lang,width] of [['th',390],['en',1280]])bad+=await runMissingMaxAndBackup(browser,lang,width);
