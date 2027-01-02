@@ -1,3 +1,11 @@
+## 2027-01-02 — Claude: secure email sign-in, ready to go live (not deployed)
+
+- Merges PR #54 (scan quota, end of email-only access) into current `main` and ships `GS_WEB.otp: true`. **Do not merge before `docs/secure-signin.md` steps 1–3.**
+- `public/index.html`: asks “did you mean …?” before sending a code to a near miss of a common email domain (the student can keep their own address); separate message when too many codes were requested; a session that ends elsewhere closes the account and keeps the local copy. TH/EN.
+- `supabase/migrations/20261129_end_email_only_access.sql` (still **not applied**): `gs_exam_device` now takes the email from the verified session instead of the request, same signature; the inner `gs_room_data.device_exam` is no longer callable directly.
+- `docs/secure-signin.md`: checklist corrected — the code must be in the *Confirm sign up* template too, because Supabase uses it for an address’s first sign-in.
+- Tests: full `npm test` passes locally in Chromium, incl. new OTP cases; non-sign-in runs force the old email-only mode. SQL checks pass on local Postgres 16 (`tests/sql/`). `public/sw.js`: cache v29. No live database, function or website change.
+
 ## 2026-12-29 — Claude: simulator never “secured” without max scores; backup in Settings
 
 - `public/index.html`: `Calc.requiredScore` returns a new `nomax` status when any pending item with weight has no max score (e.g. the 30/40/20/10 template). Before, a null max made the needed score 0, so the simulator said every grade was secured even when the same panel predicted F. The simulator now asks for the missing max scores, prefers an item that has a max as the default “solve for”, and shows a hint instead of a slider for items without one. Thai and English.
@@ -31,6 +39,18 @@
 
 - Added `docs/prototype/gradespace-semester-flow.html`, a standalone design prototype with mock data. Shared CU/TU flow: select semester, add required courses together or manually/with AI, enter official historical grades or current assessment scores, and review mock AI imports. Preserve existing campus branding and AI copy-paste workflow. No production, database, authentication or calculation code changes.
 - Prototype is Thai/light-mode only; course examples and AI response format are illustrative, not official curriculum or production import contracts. JavaScript syntax passed `node --check`; local browser navigation was blocked and full app smoke tests could not be run. Integration, bilingual UI, real-data validation and CI remain open.
+
+## 2026-11-29 — Claude: lock down scan costs and prepare end of email-only access
+- `gs-scan`: every scan takes quota from new service-role-only `gs_scan_take` (per verified user, per hashed IP,
+  and a daily total; env `SCAN_DAILY_USER/IP/TOTAL`, `SCAN_REQUIRE_AUTH`). Refuses to scan if the quota check fails.
+  GET no longer says which AI provider is set; upstream error text is logged, not returned.
+- Website: scans send the verified session token when signed in with a code; new bilingual `scan.err.quota` /
+  `scan.err.signin`; `GradeSpace.openModal`/`t` exposed for tests; SW cache v24.
+- Migrations (not applied): `20261129_scan_quota.sql` (apply now, before deploying gs-scan) and
+  `20261129_end_email_only_access.sql` (revokes email-only RPCs from anon; apply only after OTP sign-in is live).
+- Tests: `tests/sql/lockdown.*` (13 checks), smoke OTP run now checks scan auth header and quota message.
+- Files: supabase/functions/gs-scan/index.ts, supabase/migrations/20261129_*.sql, public/index.html, public/sw.js,
+  tests/smoke.mjs, tests/sql/*, docs/secure-signin.md, AGENTS.md.
 
 ## 2026-11-26 — ChatGPT: course-local grade recording reminder
 
